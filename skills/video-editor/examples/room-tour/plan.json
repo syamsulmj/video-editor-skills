@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "format": "room-tour",
+  "platform": "tiktok",
+  "language": "ms",
+  "keep": [
+    {
+      "from": "Hari ini kita",
+      "to": "yang agak luas"
+    }
+  ],
+  "captions": {
+    "key": [
+      "katil king"
+    ]
+  },
+  "cards": [
+    {
+      "type": "tiles",
+      "title": "Bilik standard",
+      "at": "katil king",
+      "items": [
+        {
+          "icon": "🛏️",
+          "name": "Katil king",
+          "at": "katil king"
+        },
+        {
+          "icon": "🔌",
+          "name": "Plug",
+          "at": "plug"
+        }
+      ]
+    }
+  ]
+}

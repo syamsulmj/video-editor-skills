@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "format": "listicle",
+  "platform": "tiktok",
+  "language": "en",
+  "keep": [
+    {
+      "from": "Here are three",
+      "to": "repeat every week"
+    }
+  ],
+  "captions": {
+    "key": [
+      "First"
+    ]
+  },
+  "cards": [
+    {
+      "type": "checklist",
+      "at": "First",
+      "title": "Three tips",
+      "rows": [
+        {
+          "icon": "1",
+          "name": "Set out containers",
+          "at": "First"
+        },
+        {
+          "icon": "2",
+          "name": "Make a cold base",
+          "at": "Then"
+        },
+        {
+          "icon": "3",
+          "name": "Pack dressing separately",
+          "at": "Last"
+        }
+      ],
+      "until": "sit down"
+    }
+  ],
+  "hook": {
+    "text": [
+      "**Three** lunch tips"
+    ],
+    "until": "packed lunches easier"
+  }
+}

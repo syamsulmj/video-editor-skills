@@ -1,0 +1,14 @@
+{
+  "name": "talking-head",
+  "summary": "Story or explanation",
+  "cut_mode": "word",
+  "hook": "spoken",
+  "caption_style": "subtitle",
+  "cards": [
+    "headline",
+    "pill"
+  ],
+  "zoom": true,
+  "sfx_density": "low",
+  "grade": true
+}

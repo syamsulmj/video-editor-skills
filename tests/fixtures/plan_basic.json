@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "format": "talking-head",
+  "platform": "tiktok",
+  "language": "en",
+  "keep": [{"from": "the room", "to": "is bright"}, {"say": "a nice desk"}],
+  "cards": []
+}

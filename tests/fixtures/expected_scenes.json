@@ -1,0 +1,25 @@
+{
+  "scenes": [
+    {
+      "type": "tiles",
+      "title": "Room",
+      "t0": 0.9,
+      "t1": 5.05,
+      "tick_t": 4.5,
+      "items": [
+        {
+          "name": "Bed",
+          "t": 1.8
+        },
+        {
+          "name": "Room",
+          "t": 3.3
+        },
+        {
+          "name": "Desk",
+          "t": 4.5
+        }
+      ]
+    }
+  ]
+}

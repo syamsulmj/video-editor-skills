@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "format": "talking-head",
+  "platform": "tiktok",
+  "language": "en",
+  "keep": [
+    {
+      "from": "I tried the",
+      "to": "commute feel calmer"
+    }
+  ],
+  "captions": {
+    "key": [
+      "ten minutes"
+    ]
+  },
+  "cards": [
+    {
+      "type": "pill",
+      "at": "ten minutes",
+      "text": "10 minutes"
+    }
+  ]
+}

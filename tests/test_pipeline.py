@@ -1,0 +1,83 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tests.test_paths import SKILL
+from ve import pipeline, profile
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.work = self.enterContext(tempfile.TemporaryDirectory(prefix="édit work "))
+        self.clip = "source vidéo.mp4"
+        self.profile = profile.DEFAULTS.copy()
+        self.info = {"has_audio": True, "fps": "30000/1001", "duration": 3, "orientation": "landscape"}
+        self.plan = {"ranges": [(0, 1)], "format": "talking-head"}
+
+    def commands(self, stage):
+        return pipeline.plan_commands(self.clip, self.work, self.profile, self.info, self.plan, stage)
+
+    def names(self, commands):
+        return [Path(item[1]).stem for item in commands]
+
+    def test_transcribe_skipped_for_silent_clip(self):
+        self.info["has_audio"] = False
+        self.assertEqual(self.commands("transcribe"), [])
+
+    def test_cut_commands_order_and_fps(self):
+        commands = self.commands("cut")
+        self.assertEqual(self.names(commands), ["snap_cuts", "render_cut", "words_on_cut", "zoom", "grade"])
+        self.assertIn("30000/1001", commands[0])
+
+    def test_keep_mode_skips_snap_zoom_and_uses_single_segment(self):
+        self.profile["cuts"] = "keep"
+        self.assertEqual(self.names(self.commands("cut")), ["render_cut", "words_on_cut"])
+        segment = json.loads(Path(self.work, "segments.json").read_text())[0]
+        self.assertEqual((segment["sf"], segment["ef"]), (0, 90))
+
+    def test_landscape_adds_reframe_flags(self):
+        self.assertIn("--reframe", self.commands("cut")[1])
+
+    def test_paths_with_spaces_and_accents_are_single_argv_items(self):
+        self.assertEqual(self.commands("transcribe")[0][2:4], [self.clip, self.work])
+
+    def test_render_uses_music_bed_only_when_profile_music_set(self):
+        self.assertNotIn("music_bed", self.names(self.commands("render")))
+        self.profile["music"] = "my music.wav"
+        self.assertIn("music_bed", self.names(self.commands("render")))
+
+    def test_dry_run_prints_without_executing(self):
+        with patch.object(pipeline.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as out:
+            pipeline.run(self.commands("transcribe"), {}, dry_run=True)
+        run.assert_not_called()
+        self.assertIn("transcribe.py", out.getvalue())
+
+    def test_run_stops_on_first_failure(self):
+        with patch.object(pipeline.subprocess, "run", return_value=subprocess.CompletedProcess([], 5)) as run:
+            with self.assertRaisesRegex(RuntimeError, "snap_cuts"):
+                pipeline.run(self.commands("cut"), {})
+        self.assertEqual(run.call_count, 1)
+
+    def test_default_work_distinguishes_sources_with_same_stem(self):
+        a = pipeline._default_work(self.profile, "/first/video.mp4")
+        b = pipeline._default_work(self.profile, "/second/video.mp4")
+        self.assertNotEqual(a, b)
+
+    def test_work_claim_refuses_unrelated_media(self):
+        path = Path(self.work)
+        cut = path / "cut.mov"
+        cut.write_bytes(b"an unrelated video")
+        with self.assertRaisesRegex(ValueError, "cut.mov"):
+            pipeline._claim_work(path, "/source/movie.mp4", self.info)
+        self.assertEqual(cut.read_bytes(), b"an unrelated video")
+
+    def test_work_claim_refuses_a_different_source(self):
+        path = Path(self.work)
+        pipeline._claim_work(path, "/source/first.mp4", self.info)
+        with self.assertRaisesRegex(ValueError, "first.mp4"):
+            pipeline._claim_work(path, "/source/second.mp4", self.info)

@@ -1,0 +1,16 @@
+{
+  "name": "room-tour",
+  "summary": "Property and room walkthrough",
+  "cut_mode": "word",
+  "hook": "spoken",
+  "caption_style": "subtitle",
+  "cards": [
+    "tiles",
+    "bars",
+    "checklist",
+    "strike"
+  ],
+  "zoom": true,
+  "sfx_density": "normal",
+  "grade": true
+}

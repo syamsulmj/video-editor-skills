@@ -1,0 +1,16 @@
+{
+  "name": "promo",
+  "summary": "Product demo or offer",
+  "cut_mode": "word",
+  "hook": "spoken",
+  "caption_style": "karaoke",
+  "cards": [
+    "strike",
+    "tiles",
+    "checklist",
+    "pill"
+  ],
+  "zoom": true,
+  "sfx_density": "normal",
+  "grade": true
+}

@@ -1,0 +1,226 @@
+"""Command-line entry point for the video editor."""
+import argparse
+
+_commands = {}
+
+
+def register(name, add_args, run):
+    _commands[name] = (add_args, run)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="ve", description="Local video editing tools")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    for name, (add_args, run) in _commands.items():
+        subparser = subparsers.add_parser(name)
+        add_args(subparser)
+        subparser.set_defaults(run=run)
+    args = parser.parse_args(argv)
+    try:
+        return args.run(args) or 0
+    except (OSError, ValueError, RuntimeError) as exc:
+        import sys
+        print(exc, file=sys.stderr)
+        return 1
+
+
+def _profile_args(parser):
+    subcommands = parser.add_subparsers(dest="action", required=True)
+    subcommands.add_parser("show")
+    subcommands.add_parser("path")
+    setter = subcommands.add_parser("set")
+    setter.add_argument("key")
+    setter.add_argument("value")
+
+
+def _profile_run(args):
+    import json
+    import sys
+
+    from . import profile
+
+    if args.action == "path":
+        print(profile.path())
+        return
+    settings, problems = profile.load()
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if args.action == "show":
+        print(json.dumps({**settings, "needs_setup": profile.needs_setup()}, ensure_ascii=False, indent=2))
+    else:
+        try:
+            print(profile.save(profile.set_value(settings, args.key, args.value)))
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+
+
+register("profile", _profile_args, _profile_run)
+
+
+def _wer_args(parser):
+    parser.add_argument("reference")
+    parser.add_argument("transcript")
+
+
+def _wer_run(args):
+    import json
+    from pathlib import Path
+
+    from .wer import wer
+
+    reference = Path(args.reference).read_text(encoding="utf-8")
+    data = json.loads(Path(args.transcript).read_text(encoding="utf-8"))
+    hypothesis = " ".join(chunk["text"] for chunk in data["chunks"])
+    print(f"{wer(reference, hypothesis):.1%}")
+
+
+register("wer", _wer_args, _wer_run)
+
+
+def _probe_args(parser):
+    parser.add_argument("clip")
+
+
+def _probe_run(args):
+    import json
+
+    from .probe import probe
+
+    print(json.dumps(probe(args.clip), indent=2))
+
+
+register("probe", _probe_args, _probe_run)
+
+
+def _suggest_args(parser):
+    parser.add_argument("transcript")
+    parser.add_argument("--lang", default="auto")
+
+
+def _suggest_run(args):
+    import json
+    from pathlib import Path
+
+    from .lang import load_language, read_transcript, suggest_keep
+
+    print(json.dumps(suggest_keep(read_transcript(Path(args.transcript)), load_language(args.lang))))
+
+
+register("suggest-cuts", _suggest_args, _suggest_run)
+
+
+def _doctor_args(parser):
+    parser.add_argument("--json", action="store_true")
+
+
+def _doctor_run(args):
+    from dataclasses import asdict
+    import json
+
+    from .doctor import format_report, run_checks
+
+    checks = run_checks()
+    print(json.dumps([asdict(check) for check in checks], indent=2) if args.json else format_report(checks))
+    return int(any(not check.ok for check in checks))
+
+
+register("doctor", _doctor_args, _doctor_run)
+
+
+def _register_pipeline():
+    from functools import partial
+    from . import pipeline
+
+    for stage in ("transcribe", "cut", "build", "render", "edit"):
+        register(stage, partial(pipeline.add_args, stage), partial(pipeline.execute, stage))
+
+
+_register_pipeline()
+
+
+def _inbox_run(args):
+    import json
+    from .inbox import inbox_dir, pending
+    from .profile import load
+
+    print(json.dumps([str(path) for path in pending(inbox_dir(load()[0]))], ensure_ascii=False))
+
+
+def _export_args(parser):
+    parser.add_argument("clip")
+
+
+def _export_run(args):
+    from pathlib import Path
+    from .inbox import inbox_dir, next_export_path
+    from .profile import load
+
+    print(next_export_path(inbox_dir(load()[0]), Path(args.clip).stem))
+
+
+def _trash_args(parser):
+    parser.add_argument("path")
+
+
+def _trash_run(args):
+    import subprocess
+    import sys
+    from pathlib import Path
+    from .inbox import trash
+    from .paths import skill_dir, venv_python
+
+    path = Path(args.path).expanduser().absolute()
+    if path.parent.name.casefold() != "finished":
+        raise ValueError("Choose an export from a Finished folder.")
+    python = venv_python()
+    if python.is_file() and Path(sys.executable).absolute() != python.absolute():
+        return subprocess.call([str(python), str(skill_dir() / "ve.py"), "trash", str(path)])
+    trash(path)
+
+
+register("inbox", lambda parser: None, _inbox_run)
+register("export-name", _export_args, _export_run)
+register("trash", _trash_args, _trash_run)
+
+
+def _models_args(parser):
+    subcommands = parser.add_subparsers(dest="action", required=True)
+    subcommands.add_parser("list")
+    fetch = subcommands.add_parser("fetch")
+    fetch.add_argument("name", nargs="?")
+
+
+def _models_run(args):
+    from .models import MODELS, choose_model, download_model
+    from .profile import load
+
+    selected = choose_model(load()[0], 0)
+    if args.action == "list":
+        for name, data in MODELS.items():
+            used = " (selected)" if name == selected else ""
+            print(f"{name} — approx. {data['approx_mb']} MB{used}")
+    else:
+        print(download_model(args.name or selected))
+
+
+def _install_args(parser):
+    parser.add_argument("--root", required=True)
+
+
+def _install_run(args):
+    from pathlib import Path
+    from .install import install_local
+
+    install_local(Path(args.root))
+
+
+def _update_run(args):
+    from .install import update
+
+    update()
+
+
+register("models", _models_args, _models_run)
+register("install-local", _install_args, _install_run)
+register("update", lambda parser: None, _update_run)

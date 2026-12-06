@@ -1,0 +1,20 @@
+{
+  "tiktok": {
+    "width": 1080, "height": 1920, "max_seconds": 180, "lufs": -14,
+    "safe": {"top": 0.12, "bottom": 0.22, "left": 0.06, "right": 0.16},
+    "source": "https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads?lang=en",
+    "checked": "unverified"
+  },
+  "reels": {
+    "width": 1080, "height": 1920, "max_seconds": 180, "lufs": -14,
+    "safe": {"top": 0.14, "bottom": 0.35, "left": 0.06, "right": 0.06},
+    "source": "https://business-auth.facebook.com/business/ads-guide/update/video/instagram-reels",
+    "checked": "2026-12-06"
+  },
+  "shorts": {
+    "width": 1080, "height": 1920, "max_seconds": 180, "lufs": -14,
+    "safe": {"top": 0.12, "bottom": 0.22, "left": 0.06, "right": 0.16},
+    "source": "https://support.google.com/google-ads/answer/9128498",
+    "checked": "unverified"
+  }
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "type": "tiles",
+    "title": "Room",
+    "at": "is bright",
+    "until": "nice desk",
+    "tick_at": "nice desk",
+    "items": [
+      {
+        "name": "Bed",
+        "at": "the bed"
+      },
+      {
+        "name": "Room",
+        "at": "the room"
+      },
+      {
+        "name": "Desk",
+        "at": "nice desk"
+      }
+    ]
+  }
+]

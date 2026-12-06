@@ -1,0 +1,10 @@
+[
+ {"name": "a", "frame": 44.2, "scene": {"type": "headline", "label": "Room tour · Damai Avenue",
+   "lines": [[{"text": "Bilik", "style": "sans", "size": 128, "t": 0}, {"text": "standard.", "style": "serif", "size": 146, "t": 0}]],
+   "pill": {"text": "1 katil king", "icon": "🛏️", "t": 0}}},
+ {"name": "b", "frame": 4.6, "scene": {"type": "strike",
+   "from": {"text": "katil queen?", "size": 130, "t": 0, "strike_t": 0},
+   "to": {"text": "katil king.", "size": 150, "icon": "👑", "t": 0}}},
+ {"name": "c", "frame": 44.2, "scene": {"type": "cta", "question": "Room tour penuh.", "icon": "📍",
+   "name": "Damai Avenue Hotel", "sub": "Bilik standard king", "name_t": 0}}
+]

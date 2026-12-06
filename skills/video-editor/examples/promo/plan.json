@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "format": "promo",
+  "platform": "tiktok",
+  "language": "en",
+  "keep": [
+    {
+      "from": "The desk used",
+      "to": "use every day"
+    }
+  ],
+  "captions": {
+    "key": [
+      "twenty dollars"
+    ]
+  },
+  "cards": [
+    {
+      "type": "pill",
+      "at": "twenty dollars",
+      "text": "$20"
+    }
+  ]
+}

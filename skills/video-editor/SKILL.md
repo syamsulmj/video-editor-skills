@@ -1,0 +1,28 @@
+---
+name: video-editor
+description: Edit a local video into a vertical social clip. Use when asked to edit my video, make a reel/tiktok/short, caption this, cut the filler, or run /video-editor.
+---
+
+# Video editor
+
+Use the installed `ve` command. If it is outside PATH, run the skill's `ve.py` with Python 3.11 or newer. Ask the user only when a decision is required.
+
+## Set up once
+
+Run `ve doctor`. Summarize any fixes in one sentence, ask once before running a repair, then rerun the check. Run `ve profile show`. If `needs_setup` is true, ask about the language, destination platform, caption accent colour, and whether to ask before choosing hooks and cuts. Save the answers with `ve profile set KEY VALUE`. Reply in the user's language unless their reply-language preference says otherwise.
+
+## Find the clip and select a format
+
+Run `ve inbox` or use the clip the user provided. Run `ve probe CLIP` and make a contact sheet with `scripts/frame_sheet.py`. Look at the stills. Pick and name the closest preset. Ask only when two formats are equally plausible. Read that preset's guide in `formats/`.
+
+## Listen and plan
+
+Use a single work folder for this clip. Run `ve transcribe CLIP --work WORK` and read its transcript. Use the language glossary and the user's corrections. For a silent clip, retain the footage and plan text only where requested. Check the user's hook and cut preferences. When set to ask, group those choices into one message.
+
+Write `plan.json` using the [plan guide](PLAN.md). Lead with the strongest usable line. Cut fillers, false starts, retakes and dead pauses when the chosen edit calls for it. Keep cuts outside spoken words. A snap warning marked loud deserves a listen and a revised boundary. Keep claims grounded in the recording. Use an opening text hook only when allowed. Add a call-to-action card only when requested.
+
+## Check and deliver
+
+Run `ve cut CLIP --plan PLAN --work WORK` and inspect stills from the cut. Run `ve build --plan PLAN --work WORK`; inspect card and caption stills with `scripts/overlay.py` in `cardqa` and `qa` modes. Keep captions clear of the speaker and platform controls. Run `ve render CLIP --work WORK`. Verify the frame count, portrait size, audio and the final stills. Tell the user where the finished file is and briefly list the edit choices.
+
+Use `ve export-name CLIP` to preview the next export path. For revisions, rerun the stages the change affects. Preserve originals. If the user asks to discard an older export after the new version passes, use `ve trash PATH`.

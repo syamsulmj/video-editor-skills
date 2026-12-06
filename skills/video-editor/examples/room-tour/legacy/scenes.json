@@ -1,0 +1,49 @@
+{
+ "_note": "Real example: 45 s Damai Avenue Hotel standard king room tour (1023.mp4). Times are cut-timeline seconds = the word's start in words_cut.json.",
+ "scenes": [
+  {"type": "headline", "t0": 0.05, "t1": 3.62, "label": "Room tour · Damai Avenue",
+   "lines": [[{"text": "Bilik", "style": "sans", "t": 0.05}, {"text": "standard.", "style": "serif", "t": 0.31}]],
+   "pill": {"text": "1 katil king", "icon": "🛏️", "t": 1.75}},
+
+  {"type": "strike", "t1": 5.85,
+   "from": {"text": "katil queen?", "t": 4.35, "strike_t": 4.74},
+   "to": {"text": "katil king.", "icon": "👑", "t": 5.49}},
+
+  {"type": "pill", "text": "Kepala katil", "icon": "📍", "t0": 8.18, "t1": 9.15},
+
+  {"type": "tiles", "title": "Plug tepi katil", "t0": 9.30, "t1": 12.55, "tick_t": 12.12,
+   "items": [{"icon": "🔌", "name": "kiri", "t": 9.38}, {"icon": "🔌", "name": "kanan", "t": 11.42}]},
+
+  {"type": "tiles", "title": "Kemudahan bilik", "t0": 12.68, "t1": 21.85, "tick_t": 21.0,
+   "items": [{"icon": "📺", "name": "TV", "t": 13.57}, {"icon": "❄️", "name": "Aircon", "t": 14.53},
+             {"icon": "🪞", "name": "Meja solek", "t": 17.36}, {"icon": "☕", "name": "Coffee", "t": 19.15},
+             {"icon": "🫖", "name": "Pemanas", "t": 20.71}]},
+
+  {"type": "headline", "t0": 22.62, "t1": 25.85, "label": "Ruang solat", "hide_captions": 24.0,
+   "lines": [[{"text": "muat", "style": "sans", "t": 24.04}, {"text": "je.", "style": "serif", "t": 24.04}]],
+   "pill": {"text": "takde masalah", "icon": "tick", "t": 24.72}},
+
+  {"type": "pill", "text": "Bilik air", "icon": "🚿", "t0": 27.66, "t1": 28.55},
+
+  {"type": "bars", "title": "Shower · Water heater", "t0": 28.59, "t1": 33.2,
+   "rows": [{"icon": "❄️", "name": "Air sejuk", "fill_t": 31.37, "color": "blue", "note": "boleh", "note_t": 32.12},
+            {"icon": "🔥", "name": "Air panas", "fill_t": 31.87, "color": "orange", "note": "boleh", "note_t": 32.2}]},
+
+  {"type": "headline", "t0": 34.44, "t1": 36.95, "label": "Toilet", "hide_captions": 35.1,
+   "lines": [[{"text": "sangat-sangat", "style": "serif-grey", "t": 35.16}],
+             [{"text": "luas.", "style": "sans", "t": 35.76}]],
+   "pill": {"text": "puas hati", "icon": "😌", "t": 36.46}},
+
+  {"type": "checklist", "title": "Bilik standard king", "t0": 37.12, "t1": 39.62,
+   "rows": [{"icon": "🛏️", "name": "1 katil king", "t": 37.79}, {"icon": "❄️", "name": "Aircon + TV", "t": 38.07},
+            {"icon": "🚿", "name": "Water heater", "t": 38.54}, {"icon": "🪟", "name": "No window", "t": 38.99, "ok": false}]},
+
+  {"type": "headline", "t0": 40.68, "t1": 41.85, "y": 290, "hide_captions": 40.6,
+   "lines": [[{"text": "sangat-sangat", "style": "serif-grey", "t": 40.68}],
+             [{"text": "selesa.", "style": "sans", "icon": "✨", "t": 41.28}]]},
+
+  {"type": "cta", "t0": 41.96, "t1": 45.3, "question": "Nak dapatkan bilik ni?",
+   "icon": "📍", "name": "Damai Avenue Hotel", "sub": "Bilik standard king", "name_t": 43.74,
+   "button": "Book sekarang ↗", "button_t": 44.48}
+ ]
+}

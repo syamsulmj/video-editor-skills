@@ -1,0 +1,8 @@
+{
+  "code": "ms", "name": "Bahasa Melayu",
+  "fillers": ["uh", "um", "aa", "em", "so", "okay", "guys", "lepas tu", "yang ni", "kan"],
+  "prompt": "Okay, so, uh, yang ni, lepas tu, guys, kita ada, okay.",
+  "glossary": {"kati": "katil", "pelak": "plug", "car": "charge", "bagian": "bahagian",
+               "aposati": "puas hati", "seblank": "blank", "back kuning": "beg kuning"},
+  "recommended_model": null
+}

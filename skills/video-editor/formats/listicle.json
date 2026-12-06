@@ -1,0 +1,14 @@
+{
+  "name": "listicle",
+  "summary": "Steps, tips or ranked lists",
+  "cut_mode": "word",
+  "hook": "text",
+  "caption_style": "subtitle",
+  "cards": [
+    "headline",
+    "checklist"
+  ],
+  "zoom": true,
+  "sfx_density": "low",
+  "grade": true
+}
