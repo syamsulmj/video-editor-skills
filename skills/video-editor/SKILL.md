@@ -13,7 +13,7 @@ Run `ve doctor`. Summarize any fixes in one sentence, ask once before running a 
 
 ## Find the clip and select a format
 
-Run `ve inbox` or use the clip the user provided. Run `ve probe CLIP` and make a contact sheet with `scripts/frame_sheet.py`. Look at the stills. Pick and name the closest preset. Ask only when two formats are equally plausible. Read that preset's guide in `formats/`.
+Run `ve inbox` or use the clip the user provided. If they give a link, run `ve fetch URL`: it saves the video to the drop folder with a `.source.json` record of where it came from. Download only the user's own videos or ones they have the rights to edit. Run `ve probe CLIP` and make a contact sheet with `scripts/frame_sheet.py`. Look at the stills. Pick and name the closest preset. Ask only when two formats are equally plausible. Read that preset's guide in `formats/`.
 
 ## Listen and plan
 

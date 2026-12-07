@@ -6,7 +6,7 @@ $Skill = Join-Path $PSScriptRoot 'skills\video-editor'
 if ($env:VE_DRY_RUN -eq '1') {
     Write-Output 'DRY: install ffmpeg, ffprobe and Python 3.11+ via winget'
     Write-Output 'DRY: install official whisper-cli and create venv'
-    Write-Output 'DRY: install Pillow, resvg, NumPy, OpenCV and send2trash'
+    Write-Output 'DRY: install Pillow, resvg, NumPy, OpenCV, send2trash and yt-dlp'
     Write-Output 'DRY: check this machine (ve profile machine): full or lite'
     Write-Output 'DRY: browser renderer (ve motion setup): installed on full, offered on lite, VE_MOTION=1 or 0 to force'
     Write-Output 'DRY: download fonts and YuNet, then ve models fetch (profile model)'
@@ -119,7 +119,7 @@ if (($UserPath -split ';') -notcontains $Bin) {
 }
 Refresh-Path
 if (-not (Test-Path $Py)) { Invoke-Checked $Python @('-m', 'venv', $Venv) }
-Invoke-Checked $Py @('-m', 'pip', 'install', '--quiet', '--only-binary=:all:', 'pillow', 'resvg-py>=0.3,<1', 'numpy', 'opencv-python-headless', 'send2trash')
+Invoke-Checked $Py @('-m', 'pip', 'install', '--quiet', '--only-binary=:all:', 'pillow', 'resvg-py>=0.3,<1', 'numpy', 'opencv-python-headless', 'send2trash', 'yt-dlp')
 Invoke-Checked $Py @((Join-Path $Skill 'scripts\setup_assets.py'))
 $Entry = Join-Path $Skill 've.py'
 $Machine = (& $Py $Entry profile machine --save | Out-String).Trim()

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `ve fetch URL`: downloads one video from a link (YouTube, TikTok, Instagram and most video sites, via yt-dlp) into the drop folder as an MP4, with a `.source.json` record of the source. Capped at 1080p on `lite` and 2160p on `full`. Setup installs yt-dlp and `ve doctor` checks for it.
 - Promo scenes rebuilt for a punchier result: the hook starts mid-flood over a photo, notification banners stack without overlapping, the 3D phone shows its chat as it appears, new product-photo scenes (payment card that flips to Paid, booking confirmation), a dark-to-bright switch with a glow build, a logo slam with a bass hit and hat tip, a corner lockup and a big return on the end card.
 - Captions: one fixed gap between every word (fixes a highlighted word sticking to the one before), a bounce that cannot reach the neighbours, groups that fit on one line.
 - `ve motion check` refuses a scene whose headline and captions repeat each other, and warns about stretches with nothing new on screen.

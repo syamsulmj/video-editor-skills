@@ -74,7 +74,7 @@ def run_checks(runner=subprocess.run, which=shutil.which) -> list[Check]:
         python = venv_python()
         if not python.is_file():
             return "The editor environment is missing."
-        execute([str(python), "-c", "import PIL, cv2, numpy, send2trash"])
+        execute([str(python), "-c", "import PIL, cv2, numpy, send2trash, yt_dlp"])
         return ""
 
     def fonts():

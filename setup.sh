@@ -13,7 +13,7 @@ export VE_CACHE
 if [ "${VE_DRY_RUN:-0}" = 1 ]; then
   printf 'DRY: install ffmpeg and Python 3.11+ for %s (without root: static ffmpeg and a pip-bootstrapped venv in the cache)\n' "$OS"
   printf 'DRY: install whisper-cli\nDRY: create venv at %s\n' "$VENV"
-  printf 'DRY: install Pillow, CairoSVG, NumPy, OpenCV and send2trash\n'
+  printf 'DRY: install Pillow, CairoSVG, NumPy, OpenCV, send2trash and yt-dlp\n'
   printf 'DRY: check this machine (ve profile machine): full or lite\n'
   printf 'DRY: browser renderer (ve motion setup): installed on full, offered on lite, VE_MOTION=1 or 0 to force\n'
   printf 'DRY: download fonts and YuNet\nDRY: ve models fetch (profile model)\n'
@@ -147,7 +147,7 @@ if ! command -v whisper-cli >/dev/null; then
   "$CMAKE" --build "$SRC/build" --config Release --target whisper-cli -j 2
   cp "$SRC/build/bin/whisper-cli" "$CACHE/bin/whisper-cli"
 fi
-"$VENV/bin/python" -m pip install --quiet pillow cairosvg numpy opencv-python-headless send2trash
+"$VENV/bin/python" -m pip install --quiet pillow cairosvg numpy opencv-python-headless send2trash yt-dlp
 "$VENV/bin/python" "$SKILL/scripts/setup_assets.py"
 MACHINE=$("$VENV/bin/python" "$SKILL/ve.py" profile machine --save)
 echo "$MACHINE"

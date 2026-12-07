@@ -195,6 +195,27 @@ register("export-name", _export_args, _export_run)
 register("trash", _trash_args, _trash_run)
 
 
+def _fetch_args(parser):
+    parser.add_argument("url", help="a link to one video (YouTube, TikTok, Instagram and most video sites)")
+    parser.add_argument("--out", help="folder to save into (default: the drop folder)")
+
+
+def _fetch_run(args):
+    from pathlib import Path
+    from . import machine
+    from .fetch import fetch, max_height
+    from .inbox import inbox_dir
+    from .paths import find_tool
+    from .profile import load
+
+    folder = Path(args.out).expanduser() if args.out else inbox_dir(load()[0])
+    (folder / ".work").mkdir(parents=True, exist_ok=True)
+    print(fetch(args.url, folder, max_height(machine.settings()), ffmpeg=find_tool("ffmpeg")))
+
+
+register("fetch", _fetch_args, _fetch_run)
+
+
 def _models_args(parser):
     subcommands = parser.add_subparsers(dest="action", required=True)
     subcommands.add_parser("list")
