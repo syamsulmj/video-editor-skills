@@ -282,3 +282,25 @@ def _voiceover_run(args):
 
 
 register("voiceover", _voiceover_args, _voiceover_run)
+
+
+def _script_args(parser):
+    subcommands = parser.add_subparsers(dest="action", required=True)
+    check = subcommands.add_parser("check", help="validate a script and estimate its length")
+    check.add_argument("script")
+
+
+def _script_run(args):
+    from pathlib import Path
+    from . import script
+    from .lang import load_language
+
+    data = script.load_script(Path(args.script).expanduser())
+    timing = script.estimate(data, script.wpm_for(load_language(data.get("language", "en"))))
+    for number, (text, seconds) in enumerate(zip(script.spoken_lines(data), timing["lines"]), 1):
+        words = text.split()
+        print(f"{number}. {seconds} s  {' '.join(words[:8])}{' …' if len(words) > 8 else ''}")
+    print(f"Total: {timing['total']} s")
+
+
+register("script", _script_args, _script_run)

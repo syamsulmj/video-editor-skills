@@ -1,5 +1,5 @@
 {
-  "code": "en", "name": "English", "fillers": ["um", "umm", "uh", "hmm", "erm"],
+  "code": "en", "name": "English", "wpm": 150, "fillers": ["um", "umm", "uh", "hmm", "erm"],
   "prompt": "Umm, so, uh, let me think, like, hmm... Okay, uh, here's what I'm, like, you know, thinking.",
   "glossary": {}, "recommended_model": null
 }
