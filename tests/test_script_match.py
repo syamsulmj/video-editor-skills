@@ -77,6 +77,25 @@ class ScriptMatchTests(unittest.TestCase):
         self.assertEqual(warnings, [])
         self.assertEqual(result["keep"][1], {"from": "we cut replies", "to": "47 to zero"})
 
+    def test_cue_quotes_use_the_heard_words(self):
+        data = {**SCRIPT, "lines": [
+            {"say": "We cut returns from forty seven to zero.",
+             "explain": {"type": "counter", "at": "forty seven", "until": "zero", "from": 47, "to": 0}},
+            {"say": "Two fixes: clean the fan and replace the paste.",
+             "explain": {"type": "list", "at": "two fixes", "title": "The fix",
+                         "items": [{"text": "Airflow", "at": "clean the fan"}, {"text": "Cooling", "at": "the paste"}]}}]}
+        words = heard(HOOK, "We cut returns from 47 to zero.", "2 fixes: clean the fan and replace the paste.")
+        result, warnings = script.match(data, words)
+        self.assertEqual(warnings, [])
+        counter, listed = result["explain"]
+        self.assertEqual((counter["at"], counter["until"]), ("47", "zero."))
+        self.assertEqual(listed["at"], "2 fixes:")
+        self.assertEqual([item["at"] for item in listed["items"]], ["clean the fan", "the paste."])
+        self.assertEqual(data["lines"][0]["explain"]["at"], "forty seven")  # the script itself is untouched
+        from ve import explain
+        cards, _ = explain.to_cards(result["explain"])
+        plan.build_scenes(cards, None, words)  # every quote resolves against what was heard
+
     def test_short_line_uses_say(self):
         data = {**SCRIPT, "lines": [{"say": "Let's go."}]}
         result, _ = script.match(data, heard(HOOK, "Let's go."))

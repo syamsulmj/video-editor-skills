@@ -96,6 +96,53 @@ def _line_label(number: int, text: str) -> str:
     return f'line {number} "{" ".join(words[:8])}{" …" if len(words) > 8 else ""}"'
 
 
+def _requote(quote: str, line_text: str, said: list[str]) -> str | None:
+    """The heard words that stand where `quote` stands in the script line ("forty seven" -> "47")."""
+    from difflib import SequenceMatcher
+    from .glossary import norm
+
+    script_words = [norm(w) for w in line_text.split()]
+    heard = [norm(w) for w in said]
+    wanted = [norm(w) for w in quote.split() if norm(w)]
+    start = next((i for i in range(len(script_words) - len(wanted) + 1)
+                  if script_words[i:i + len(wanted)] == wanted), None) if wanted else None
+    if start is None:
+        return None
+    end = start + len(wanted) - 1
+
+    def heard_index(i: int, first: bool) -> int | None:
+        for tag, i1, i2, j1, j2 in SequenceMatcher(None, script_words, heard, autojunk=False).get_opcodes():
+            if i1 <= i < i2:
+                if tag == "equal":
+                    return j1 + (i - i1)
+                if j2 > j1:  # replaced: the whole heard stretch stands for these script words
+                    return j1 if first else j2 - 1
+                return j1 if first else j1 - 1  # deleted: snap to the neighbours
+        return None
+
+    a, b = heard_index(start, True), heard_index(end, False)
+    if a is None or b is None or b < a:
+        return None
+    return " ".join(said[a:b + 1])
+
+
+def _heard_cue(cue: dict, line_text: str, said: list[str], label: str, warnings: list[str]) -> dict:
+    """A copy of the cue whose quotes are the words the recording actually has."""
+    import copy
+
+    cue = copy.deepcopy(cue)
+    holders = [cue] + [entry for entry in (cue.get("items") or cue.get("steps") or []) if isinstance(entry, dict)]
+    for holder in holders:
+        for key in ("at", "until"):
+            if isinstance(holder.get(key), str):
+                heard = _requote(holder[key], line_text, said)
+                if heard:
+                    holder[key] = heard
+                else:
+                    warnings.append(f'{label}: could not place "{holder[key]}" in what was heard; check that cue.')
+    return cue
+
+
 def match(script: dict, words: list) -> tuple[dict, list[str]]:
     """An edit plan that keeps the best take of every script line, in script order.
 
@@ -127,7 +174,7 @@ def match(script: dict, words: list) -> tuple[dict, list[str]]:
             entry["nth"] = nth
         keep.append(entry)
         if cues_by_line[number - 1]:
-            cues.append(cues_by_line[number - 1])
+            cues.append(_heard_cue(cues_by_line[number - 1], text, said, _line_label(number, text), warnings))
         cursor = take["end"]
     if not keep:
         raise PlanError("None of the script was found in the recording.")
