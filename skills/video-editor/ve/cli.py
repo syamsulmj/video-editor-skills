@@ -288,6 +288,10 @@ def _script_args(parser):
     subcommands = parser.add_subparsers(dest="action", required=True)
     check = subcommands.add_parser("check", help="validate a script and estimate its length")
     check.add_argument("script")
+    match = subcommands.add_parser("match", help="turn a recording of the script into an edit plan")
+    match.add_argument("script")
+    match.add_argument("--work", required=True, help="the clip's work folder (after ve transcribe)")
+    match.add_argument("--out", help="where to write the plan (default: WORK/plan.json)")
 
 
 def _script_run(args):
@@ -296,6 +300,19 @@ def _script_run(args):
     from .lang import load_language
 
     data = script.load_script(Path(args.script).expanduser())
+    if args.action == "match":
+        import json
+        import sys
+        from .lang import read_transcript
+
+        work = Path(args.work).expanduser()
+        result, warnings = script.match(data, read_transcript(work / "transcript.json"))
+        for warning in warnings:
+            print(warning, file=sys.stderr)
+        out = Path(args.out).expanduser() if args.out else work / "plan.json"
+        out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(out)
+        return
     timing = script.estimate(data, script.wpm_for(load_language(data.get("language", "en"))))
     for number, (text, seconds) in enumerate(zip(script.spoken_lines(data), timing["lines"]), 1):
         words = text.split()

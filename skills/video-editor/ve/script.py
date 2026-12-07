@@ -89,3 +89,50 @@ def spoken_lines(script: dict) -> list[str]:
 def estimate(script: dict, wpm: int = DEFAULT_WPM) -> dict:
     seconds = [round(len(text.split()) / wpm * 60, 1) for text in spoken_lines(script)]
     return {"lines": seconds, "total": round(sum(seconds), 1)}
+
+
+def _line_label(number: int, text: str) -> str:
+    words = text.split()
+    return f'line {number} "{" ".join(words[:8])}{" …" if len(words) > 8 else ""}"'
+
+
+def match(script: dict, words: list) -> tuple[dict, list[str]]:
+    """An edit plan that keeps the best take of every script line, in script order.
+
+    Quotes are the words Whisper heard (not the script text), so they resolve against the transcript.
+    When the opening words of the chosen take were also said earlier, `nth` picks the right one.
+    """
+    from . import phrases, voiceover
+
+    as_dicts = [{"w": w, "start": s, "end": e} for s, e, w in words]
+    cues_by_line = [None] + [line.get("explain") for line in script["lines"]]  # the hook has no cue
+    cursor, keep, cues, warnings = 0.0, [], [], []
+    for number, text in enumerate(spoken_lines(script), 1):
+        takes = [take for take in voiceover.find_takes(text, as_dicts) if take["start"] >= cursor]
+        take = voiceover.choose(takes)
+        if take is None:
+            warnings.append(f"Not found in the recording: {_line_label(number, text)}")
+            continue
+        said = [w for _, _, w in words[take["first"]:take["last"] + 1]]
+        if len(said) <= 3:
+            entry = {"say": " ".join(said)}
+            opening = entry["say"]
+        else:
+            entry = {"from": " ".join(said[:3]), "to": " ".join(said[-3:])}
+            opening = entry["from"]
+        nth = 1
+        while phrases.find(words, opening, cursor, nth).i0 != take["first"]:
+            nth += 1
+        if nth > 1:
+            entry["nth"] = nth
+        keep.append(entry)
+        if cues_by_line[number - 1]:
+            cues.append(cues_by_line[number - 1])
+        cursor = take["end"]
+    if not keep:
+        raise PlanError("None of the script was found in the recording.")
+    plan = {"version": 1, "format": "explainer", "platform": script.get("platform", "tiktok"),
+            "language": script.get("language", "en"), "keep": keep, "captions": {"key": []}, "cards": []}
+    if cues:
+        plan["explain"] = cues
+    return plan, warnings
