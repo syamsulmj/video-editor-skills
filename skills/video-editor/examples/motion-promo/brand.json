@@ -1,17 +1,42 @@
 {
   "name": "Kedai Demo",
-  "wordmark": ["Kedai", "Demo"],
+  "wordmark": [
+    "Kedai",
+    "Demo"
+  ],
   "tagline": "Your shop, answered.",
   "url": "kedaidemo.example",
   "logo": "mascot.svg",
   "colors": {
-    "dark": {"bg": "#12141c", "bg2": "#232838", "fg": "#f2f4f8", "muted": "#98a2b8", "card": "#222838"},
-    "light": {"bg": "#f4f7fb", "bg2": "#ffffff", "fg": "#14213d", "muted": "#51607f", "card": "#e3ebf7"},
+    "dark": {
+      "bg": "#12141c",
+      "bg2": "#232838",
+      "fg": "#f2f4f8",
+      "muted": "#98a2b8",
+      "card": "#222838"
+    },
+    "light": {
+      "bg": "#f4f7fb",
+      "bg2": "#ffffff",
+      "fg": "#14213d",
+      "muted": "#51607f",
+      "card": "#e3ebf7"
+    },
     "accent": "#2f6fed",
     "accent_ink": "#ffffff",
     "caption": "#ffd23f",
-    "warn": "#e5484d"
+    "warn": "#e5484d",
+    "caption_light": "#1d4fd7"
   },
-  "fonts": {"display": "Inter", "body": "Inter", "mono": "ui-monospace"},
-  "glossary": {"kedai demo": "Kedai Demo", "kedai deemo": "Kedai Demo", "the demo shop": "Kedai Demo"}
+  "fonts": {
+    "display": "Inter",
+    "body": "Inter",
+    "mono": "ui-monospace"
+  },
+  "glossary": {
+    "kedai demo": "Kedai Demo",
+    "kedai deemo": "Kedai Demo",
+    "the demo shop": "Kedai Demo"
+  },
+  "logo_width": 200
 }

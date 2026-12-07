@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Promo scenes rebuilt for a punchier result: the hook starts mid-flood over a photo, notification banners stack without overlapping, the 3D phone shows its chat as it appears, new product-photo scenes (payment card that flips to Paid, booking confirmation), a dark-to-bright switch with a glow build, a logo slam with a bass hit and hat tip, a corner lockup and a big return on the end card.
+- Captions: one fixed gap between every word (fixes a highlighted word sticking to the one before), a bounce that cannot reach the neighbours, groups that fit on one line.
+- `ve motion check` refuses a scene whose headline and captions repeat each other, and warns about stretches with nothing new on screen.
+- Added regression tests for caption spacing, the one-text-layer rule, banner overlap and a filled phone.
+
 ## 0.2.0 - 2026-12-07 profiles, promos without a camera, voiceovers
 
 - Added machine profiles: `ve profile machine` checks the computer and picks `full` or `lite` (override with `ve profile set machine`). Setup and `ve doctor` show it. On `lite`, renders run in small pieces, speech uses fewer threads and the AI voice stays off.

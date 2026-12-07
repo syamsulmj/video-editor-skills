@@ -15,14 +15,24 @@ Use this when the user has no footage: a product, a shop or an app to promote, p
 
 | type | variants | fields |
 | --- | --- | --- |
-| `hook` | `flood` (notification banners), `question` | `title`, `sub`, `messages`, `clock`, `count` |
-| `problem` | | `lines`, `title`, `photo` |
-| `reveal` | | `title`, `tagline` (logo and name come from the brand) |
-| `feature` | `phone` (chat), `cards` | `title`, `chat` or `cards` |
-| `relief` | | `title`, `sub`, `photo` |
-| `endcard` | | `cta` (logo, tagline and address come from the brand) |
+| `hook` | `flood` (a stack of notification banners over a photo, a clock and an unread counter), `question` (a big unread count) | `photo`, `messages`, `clock`, `count`, `unread_label` |
+| `problem` | | `photo`, `clocks` (small time chips that swap), `lines` (customer bubbles) |
+| `reveal` | | `tagline` (the logo slams in with a bass hit and a hat tip, then docks top left) |
+| `feature` | `phone` (a glossy 3D phone, chat already filled when it appears), `cards` (floating glass cards), `pay` (product photo, payment card that flips to Paid), `confirm` (time slots, a confirmation card) | `chat`, `chips`, `cards`, `product`, `slots`, `heading` |
+| `relief` | | `photo` (the logo steps aside) |
+| `endcard` | | `cta` (the logo returns large; tagline and address come from the brand) |
 
-Every scene takes `dur` (seconds), `say` (the spoken line, `*word*` marks the stressed word) and `theme`. `**word**` in a title is shown in the brand colour. Dark scenes come first, bright scenes after the reveal.
+Every scene takes `dur` (seconds), `say` (the spoken line, `*word*` marks the stressed word), `theme` and `caption_y`. Dark scenes come first, bright scenes after the reveal. Pictures (`photo`, `img`) are files next to the plan; a missing file stops `ve motion check`.
+
+Chat items are `{"from": "them"|"us", "text": ...}` or `{"from": "us", "card": {"img", "name", "price"}}`. The first two are on screen when the phone appears (`prefill`), the rest arrive one by one, replies after a typing indicator.
+
+## One text layer per beat
+
+A beat shows captions (`say`) or a headline (`title`, `sub`), never both saying the same thing. `ve motion check` refuses a scene whose headline and captions share content words. Chat bubbles, cards and prices are part of the picture and do not count. Captions have one fixed gap between words (a margin, not a text space), so a highlighted word can never stick to its neighbour.
+
+## Pacing
+
+`ve motion check` warns when a scene goes more than 2.2 seconds without a new thing appearing (a banner, a card, a caption word). Notification banners come every 0.27 s and push the older ones down, so they never overlap.
 
 ## Rules
 

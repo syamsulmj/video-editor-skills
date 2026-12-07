@@ -1,2 +1,6 @@
-<div class="display" data-in="pop" data-at="0.15" data-sfx="pop" data-shake="8" style="top:300px;font-size:68px">{{{title}}}</div>
-{{#if sub}}<div class="sub" data-in="rise" data-at="0.9" data-sfx="tick" style="top:560px">{{sub}}</div>{{/if}}
+{{#if photo}}<div class="photo kb" data-g0="{{kb0}}" data-g1="{{kb1}}"><img src="{{photo}}" alt=""></div><div class="shade"></div>{{/if}}
+<div class="clock" data-in="cut" data-at="-1" data-swap="{{clock_swap}}">{{clock}}</div>
+<div class="row" data-in="pop" data-at="0.05" data-dur="0.5" data-sfx="buzz" data-shake="6" style="top:230px"><span class="badge" data-in="cut" data-at="0.05" data-count="{{count}}" data-from="{{count_from}}" data-dur="1.4" style="position:static;opacity:1;font-size:150px;padding:22px 56px;min-width:240px"><span class="num">{{count_from}}</span></span></div>
+<div class="row" data-in="rise" data-at="0.7" data-sfx="pop" style="top:470px"><span class="chipclock">{{unread_label}}</span></div>
+{{#if title}}<div class="display" data-in="rise" data-at="0.4" data-sfx="whoosh" style="top:560px;font-size:44px">{{{title}}}</div>{{/if}}
+{{#if sub}}<div class="sub" data-in="rise" data-at="1.0" data-sfx="tick" style="top:640px">{{sub}}</div>{{/if}}

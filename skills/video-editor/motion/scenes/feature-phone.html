@@ -1,6 +1,3 @@
-<div class="display" data-in="rise" data-at="0.1" data-sfx="whoosh" style="top:60px;font-size:44px">{{{title}}}</div>
-<div class="phone tilt" data-in="slide-r" data-at="0.15" data-rot="-3" style="top:150px">
-{{#each chat}}
-<div class="chat" style="top:{{@y}}px"><div class="bubble {{who}}" data-in="pop" data-at="{{@t}}" data-sfx="pop" style="opacity:0">{{text}}</div></div>
-{{/each}}
-</div>
+<div class="ph3" data-in="pop" data-at="0.05" data-dur="0.5" data-sfx="whoosh" style="top:190px"><div class="phb" data-tilt="{{tilt}}"><div class="scr"><div class="hd"><u>{{initial}}</u><div><b>{{contact}}</b><small>online</small></div></div><div class="chat">{{{chat}}}</div><div class="isl"></div><div class="gl"></div></div></div><div class="shd"></div></div>
+{{{chips}}}
+{{#if title}}<div class="display" data-in="rise" data-at="0.1" style="top:100px;font-size:44px">{{{title}}}</div>{{/if}}

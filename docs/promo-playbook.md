@@ -16,12 +16,16 @@ For a promo made without a camera (`ve motion`). Follow it in order. The numbers
 
 **Captions**
 - Word by word, one to three words at a time, in time with the voice. The stressed word is brighter and bounces once.
+- One text layer per beat: captions or a headline, never both saying the same thing. The check refuses it.
+- One fixed gap between words, also next to the highlighted word. The tool does this with a margin on every word.
 - High contrast. Keep them out of the bottom 15% and the top 200 px, where the apps put their buttons.
 - Spell brand names from the glossary, never from the speech engine.
 
 **Motion**
 - Entrances overshoot or spring. Exits are fast. Never linear.
 - Live text for everything the viewer reads: chats, cards, phones, prices.
+- Nothing empty: a phone shows its chat the moment it appears, a card shows its photo and price, and the hook is already running on the first frame.
+- Notifications stack and push each other down. They never sit on top of one another.
 
 **Sound**
 - Denoise the voice. Duck the music about 10 dB under speech and keep sound effects quieter under speech.

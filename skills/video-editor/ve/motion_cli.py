@@ -67,6 +67,8 @@ def run(args):
         timeline = motion.build_timeline(plan, brand, work)
         print(f"OK: {len(timeline['scenes'])} scenes, {timeline['dur']} s, {len(timeline['caps'])} caption groups, "
               f"{len(timeline['sfx'])} sound effects.")
+        for warning in timeline["warnings"]:
+            print("Warning:", warning)
     elif args.action == "stills":
         for path in motion.render_stills(plan, brand, work, [float(x) for x in args.at.split(",")]):
             print(path)

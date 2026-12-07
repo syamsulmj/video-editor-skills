@@ -1,5 +1,4 @@
-{{#if photo}}<div class="photo kb" style="background-image:url('{{photo}}')"></div><div class="shade"></div>{{/if}}
-{{#each lines}}
-<div class="bubble them" data-in="slide-l" data-at="{{@t}}" data-sfx="pop" data-shake="4" style="left:24px;top:{{@y}}px;font-size:28px">{{.}}</div>
-{{/each}}
-<div class="display" data-in="rise" data-at="{{title_at}}" data-sfx="whoosh" style="top:{{title_y}}px">{{{title}}}</div>
+{{#if photo}}<div class="photo kb" data-g0="{{kb0}}" data-g1="{{kb1}}"><img src="{{photo}}" alt=""></div><div class="shade"></div>{{/if}}
+{{{chips}}}
+{{{bubbles}}}
+{{#if title}}<div class="display" data-in="rise" data-at="{{title_at}}" data-sfx="whoosh" style="top:{{title_y}}px">{{{title}}}</div>{{/if}}

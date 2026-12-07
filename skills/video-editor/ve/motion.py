@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 from . import glossary, machine
+from . import motion_scenes as scenes_mod
 from .paths import cache_dir, find_tool, skill_dir
 
 FPS = 30
@@ -16,12 +17,14 @@ SCENE_TYPES = {
     "hook": {"dur": 4.0, "theme": "dark", "variants": ("flood", "question")},
     "problem": {"dur": 3.5, "theme": "dark", "variants": ()},
     "reveal": {"dur": 3.0, "theme": "light", "variants": ()},
-    "feature": {"dur": 4.0, "theme": "light", "variants": ("phone", "cards")},
+    "feature": {"dur": 4.0, "theme": "light", "variants": ("phone", "cards", "pay", "confirm")},
     "relief": {"dur": 3.0, "theme": "light", "variants": ()},
     "endcard": {"dur": 4.0, "theme": "light", "variants": ()},
 }
 DEFAULT_VARIANT = {"hook": "question", "feature": "phone"}
-STAGGER = 0.27
+STAGGER = scenes_mod.STAGGER
+MAX_LINE_CHARS = 16     # a caption group must fit on one line at 50 px
+REVEAL_DOCK = 1.25      # seconds after the reveal when the logo moves to the corner
 
 
 # ---- plan and brand -------------------------------------------------------------------------------
@@ -58,6 +61,10 @@ def load_plan(path: Path) -> dict:
             raise ValueError(f"Scene {i + 1}: {kind} variant must be one of {', '.join(SCENE_TYPES[kind]['variants'])}.")
         if "dur" in scene and not 0.5 <= float(scene["dur"]) <= 15:
             raise ValueError(f"Scene {i + 1}: dur must be between 0.5 and 15 seconds.")
+        repeated = scenes_mod.text_layer_conflict(scene)
+        if repeated:
+            raise ValueError(f"Scene {i + 1}: the headline and the captions both show {', '.join(sorted(repeated))}. "
+                             "One text layer per beat: use captions (say) or a headline (title), not both saying the same thing.")
     plan["_dir"] = str(path.parent)
     return plan
 
@@ -113,44 +120,72 @@ def _listed(items, y0, dy, t0=0.15, step=STAGGER):
     return out
 
 
-def scene_context(scene: dict, brand: dict, base: Path) -> dict:
+def photo_groups(scenes: list[dict], times: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Scenes in a row that show the same photo share one slow push, so the picture never restarts at a cut."""
+    groups = []
+    for i, scene in enumerate(scenes):
+        photo = scene.get("photo")
+        a = z = i
+        while photo and a > 0 and scenes[a - 1].get("photo") == photo:
+            a -= 1
+        while photo and z + 1 < len(scenes) and scenes[z + 1].get("photo") == photo:
+            z += 1
+        groups.append((round(times[a][0], 3), round(times[z][1], 3)))
+    return groups
+
+
+def scene_context(scene: dict, brand: dict, base: Path, dur: float | None = None,
+                  group: tuple[float, float] = (0, 0)) -> dict:
     kind = scene["type"]
+    dur = float(dur if dur is not None else scene.get("dur", SCENE_TYPES[kind]["dur"]))
     ctx = {k: v for k, v in scene.items() if isinstance(v, (str, int, float))}
     ctx["tagline"] = scene.get("tagline", brand.get("tagline", ""))
     ctx["url"] = scene.get("url", brand.get("url", ""))
     ctx["cta"] = scene.get("cta", "")
-    ctx["logo"] = logo_html(brand, base)
-    ctx["wordmark"] = wordmark_html(brand)
     if scene.get("photo"):
-        ctx["photo"] = (base / scene["photo"]).resolve().as_uri()
+        ctx["photo"] = scenes_mod.asset(base, scene["photo"])
     for key in ("title", "sub"):
         if key in scene:
             ctx[key] = _rich(scene[key])
-    if kind == "hook" and scene.get("variant") == "flood":
-        messages = scene.get("messages", [])
-        ctx["messages"] = _listed(
-            [{"from": m.get("from", ""), "text": m.get("text", ""), "initial": (m.get("from") or "?")[0],
-              "sfx": "buzz" if i % 2 == 0 else "pop"} for i, m in enumerate(messages)], 260, 76, 0.1)
-        ctx["clock"] = scene.get("clock", "12:00")
-        ctx["count"] = scene.get("count", 47)
-        ctx["badge_y"], ctx["badge_at"] = 195, 0.5
-        ctx["title_at"] = round(0.4 + len(messages) * STAGGER, 2)
-    if kind == "problem":
-        lines = scene.get("lines", [])
-        ctx["lines"] = _listed(lines, 210, 105, 0.15, 0.6)
-        ctx["title_at"] = round(0.3 + len(lines) * 0.6 + 0.1, 2)
-        ctx["title_y"] = min(560, 210 + len(lines) * 105 + 20)
-    if kind == "feature" and scene.get("variant", "phone") == "phone":
-        ctx["chat"] = _listed([{"who": "us" if c.get("from") == "us" else "them", "text": c.get("text", "")}
-                               for c in scene.get("chat", [])], 60, 100, 0.6, 0.9)
-    if kind == "feature" and scene.get("variant") == "cards":
-        ctx["cards"] = _listed(scene.get("cards", []), 160, 165, 0.5, 0.45)
+    variant = scene.get("variant") or DEFAULT_VARIANT.get(kind)
+    if kind == "hook":
+        ctx.update(scenes_mod.hook_context(scene, dur, group))
+    elif kind == "problem":
+        ctx.update(scenes_mod.problem_context(scene, dur, group))
+    elif kind == "feature" and variant == "phone":
+        ctx.update(scenes_mod.phone_context(scene, brand, base, dur))
+    elif kind == "feature" and variant == "cards":
+        ctx.update(scenes_mod.cards_context(scene, base, dur))
+    elif kind == "feature" and variant == "pay":
+        ctx.update(scenes_mod.pay_context(scene, base, dur))
+    elif kind == "feature" and variant == "confirm":
+        ctx.update(scenes_mod.confirm_context(scene, base, dur))
+    elif kind in ("relief",):
+        ctx.update(kb0=group[0], kb1=group[1])
+    lw, lh = logo_metrics(brand, base)
+    # where the brand layer puts the logo, so the lines under it never collide with it
+    reveal_bottom = 300 + lh / 2
+    ctx["tag_y"] = int(reveal_bottom + 62 + 52) if kind == "reveal" else 0
+    ctx["tag_out"] = round(1.2, 2)
+    end_s = min(1.2, 250 / lh)
+    end_bottom = 236 + lh * end_s / 2
+    if kind == "endcard":
+        ctx["tag_y"] = int(end_bottom + 58 + 38)
+        ctx["pill_y"] = ctx["tag_y"] + 66
+        ctx["cta_y"] = ctx["pill_y"] + 82
     return ctx
 
 
+def logo_metrics(brand: dict, base: Path) -> tuple[float, float]:
+    logo = brand.get("logo")
+    width = float(brand.get("logo_width", 200))
+    if not logo:
+        return width, 120.0
+    return scenes_mod.logo_size(Path(base) / logo, width)
+
+
 def _rich(text: str) -> str:
-    """Escape, then turn **word** into an accent-coloured <b>."""
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text))
+    return scenes_mod._rich(text)
 
 
 def logo_html(brand: dict, base: Path) -> str:
@@ -176,12 +211,14 @@ def wordmark_html(brand: dict) -> str:
 class _Events(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.found = []
+        self.found, self.moments = [], []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if any(k in a for k in ("data-sfx", "data-shake", "data-flash")):
             self.found.append(a)
+        if a.get("data-in") in ("pop", "rise", "drop", "slide-l", "slide-r", "left", "right", "flip", "zoom", "fade", "stack", "ring"):
+            self.moments.append(float(a.get("data-at", 0)))
 
 
 def scene_events(markup: str, t0: float) -> dict:
@@ -189,6 +226,8 @@ def scene_events(markup: str, t0: float) -> dict:
     parser.feed(markup)
     sfx, shakes, flashes = [], [], []
     for a in parser.found:
+        if float(a.get("data-at", 0)) < 0:
+            continue          # already on screen when the scene starts: no sound of its own
         t = round(t0 + float(a.get("data-at", 0)), 3)
         if a.get("data-sfx"):
             sfx.append((t, a["data-sfx"], 1.0))
@@ -196,7 +235,8 @@ def scene_events(markup: str, t0: float) -> dict:
             shakes.append([t, float(a["data-shake"])])
         if a.get("data-flash"):
             flashes.append([t, round(t + 0.1, 3), "#ffffff", 0.9])
-    return {"sfx": sfx, "shakes": shakes, "flashes": flashes}
+    return {"sfx": sfx, "shakes": shakes, "flashes": flashes,
+            "moments": sorted(round(t0 + x, 3) for x in parser.moments if x >= 0)}
 
 
 def load_timing(work: Path) -> list | None:
@@ -232,7 +272,8 @@ def caption_groups(words: list[dict], stressed: set[str], y: int = 690, per_grou
     for i, w in enumerate(words):
         current.append({"w": w["w"], "t": round(w["start"], 2), "hl": int(glossary.norm(w["w"]) in stressed)})
         gap = words[i + 1]["start"] - w["end"] if i + 1 < len(words) else 9
-        if len(current) >= per_group or re.search(r"[.?!,]$", w["w"]) or gap > 0.35:
+        chars = sum(len(x["w"]) + 1 for x in current) + (len(words[i + 1]["w"]) if i + 1 < len(words) else 0)
+        if len(current) >= per_group or re.search(r"[.?!,]$", w["w"]) or gap > 0.35 or chars > MAX_LINE_CHARS:
             groups.append(current)
             current = []
     if current:
@@ -257,17 +298,34 @@ def spread_words(tokens: list[str], t0: float, t1: float) -> list[dict]:
     return out
 
 
+MAX_QUIET = 2.2      # seconds without a new visual beat before `ve motion check` warns
+
+
+def quiet_gaps(moments: list[float], t0: float, t1: float, limit: float = MAX_QUIET) -> list[tuple[float, float]]:
+    """Stretches of a scene longer than `limit` seconds where nothing new appears."""
+    marks = sorted({t0, t1, *[x for x in moments if t0 <= x <= t1]})
+    return [(a, b) for a, b in zip(marks, marks[1:]) if b - a > limit]
+
+
 def build_timeline(plan: dict, brand: dict, work: Path | None = None) -> dict:
     base = Path(plan["_dir"])
     timing = load_timing(work) if work else None
     gloss = brand.get("glossary", {})
-    t, scenes, sfx, shakes, flashes, caps = 0.0, [], [], [], [], []
-    for i, scene in enumerate(plan["scenes"]):
-        info = SCENE_TYPES[scene["type"]]
-        dur = float(scene.get("dur", info["dur"]))
+    scenes_in = plan["scenes"]
+    # pass 1: times and themes
+    spans, t = [], 0.0
+    for i, scene in enumerate(scenes_in):
+        dur = float(scene.get("dur", SCENE_TYPES[scene["type"]]["dur"]))
         t0, t1 = (timing[i]["start"], timing[i]["end"]) if timing and i < len(timing) else (t, t + dur)
+        spans.append((t0, t1))
+        t = t1
+    groups = photo_groups(scenes_in, spans)
+    scenes, sfx, shakes, flashes, caps, beats, warnings = [], [], [], [], [], [], []
+    for i, scene in enumerate(scenes_in):
+        info = SCENE_TYPES[scene["type"]]
+        t0, t1 = spans[i]
         theme = scene.get("theme", info["theme"])
-        markup = render_template(template_for(scene), scene_context(scene, brand, base))
+        markup = render_template(template_for(scene), scene_context(scene, brand, base, t1 - t0, groups[i]))
         ev = scene_events(markup, t0)
         sfx += ev["sfx"]; shakes += ev["shakes"]; flashes += ev["flashes"]
         tr = scene.get("transition", "cut" if i == 0 else "punch")
@@ -277,17 +335,50 @@ def build_timeline(plan: dict, brand: dict, work: Path | None = None) -> dict:
             sfx.append((round(max(0, t0 - 1.5), 3), "riser", 1.0))
             flashes.append([round(t0, 3), round(t0 + 0.12, 3), "#ffffff", 0.95])
         scenes.append({"i": i, "type": scene["type"], "t0": round(t0, 3), "t1": round(t1, 3), "theme": theme,
-                       "tr": tr, "html": markup})
+                       "tr": tr, "html": markup, "photo": bool(scene.get("photo"))})
+        spoken = []
         if scene.get("say"):
             tokens, stressed = parse_say(scene["say"])
             if timing and i < len(timing) and timing[i].get("words"):
                 words = glossary.apply_words(timing[i]["words"], gloss)
             else:
                 words = spread_words([glossary.apply_text(x, gloss) for x in tokens], t0 + 0.35, t1 - 0.3)
-            caps += [{**g, "light": theme == "light"} for g in caption_groups(words, stressed, scene.get("caption_y", 690))]
-        t = t1
-    return {"scenes": scenes, "dur": round(t + 0.2, 2), "sfx": sorted(sfx), "shakes": sorted(shakes),
-            "flashes": flashes, "caps": caps}
+            light = theme == "light" and not scene.get("photo")
+            made = caption_groups(words, stressed, scene.get("caption_y", 690 if scene["type"] == "endcard" else 670))
+            caps += [{**g, "light": light} for g in made]
+            spoken = [w["t"] for g in made for w in g["words"]]
+            beats += [w["t"] for g in made for w in g["words"] if w["hl"]]
+        for a, b in quiet_gaps(ev["moments"] + spoken, t0, t1):
+            warnings.append(f"Scene {i + 1} ({scene['type']}): nothing new on screen from {a:.1f} s to {b:.1f} s. Add a beat or shorten it.")
+    timeline = {"scenes": scenes, "dur": round(spans[-1][1] + 0.2, 2), "sfx": sorted(sfx), "shakes": sorted(shakes),
+                "flashes": flashes, "caps": caps, "beats": sorted(set(round(b, 2) for b in beats)),
+                "warnings": warnings, "build": None, "brand": None}
+    add_brand_events(timeline, brand)
+    timeline["sfx"].sort()
+    return timeline
+
+
+def add_brand_events(timeline: dict, brand: dict) -> None:
+    """The logo layer: a slam at the reveal, a corner lockup, hidden over photos, a big return on the end card."""
+    scenes = timeline["scenes"]
+    reveal = next((s["t0"] for s in scenes if s["type"] == "reveal"), None)
+    end = next((s["t0"] for s in scenes if s["type"] == "endcard"), None)
+    if reveal is None and end is None:
+        return
+    start = reveal if reveal is not None else end
+    hides = [[s["t0"], s["t1"]] for s in scenes if s["type"] == "relief" and s["photo"]]
+    tips = [round(x + 0.45, 2) for x in (reveal, end) if x is not None]
+    timeline["brand"] = {"reveal": start, "dock": round(start + REVEAL_DOCK, 2), "end": end, "hides": hides, "tips": tips}
+    if reveal is not None:
+        timeline["build"] = [round(max(0.0, reveal - 1.3), 3), reveal]
+        timeline["sfx"].append((reveal, "boom", 1.0))
+        timeline["shakes"].append([reveal, 14.0])
+        timeline["flashes"].append([reveal, round(reveal + 0.1, 3), "#ffffff", 0.9])
+    if end is not None:
+        timeline["sfx"].append((end, "boom", 0.8))
+        timeline["shakes"].append([end, 10.0])
+    timeline["sfx"] += [(t, "ding", 0.35) for t in tips]
+    timeline["shakes"].sort()
 
 
 # ---- page -----------------------------------------------------------------------------------------
@@ -302,7 +393,8 @@ def css_vars(brand: dict, base: Path) -> str:
         faces += f"@font-face{{font-family:'Inter';src:url('{inter.as_uri()}');font-weight:100 900}}"
     values = {"display": fonts.get("display", "Inter"), "body": fonts.get("body", "Inter"),
               "mono": fonts.get("mono", "ui-monospace"), "accent": c["accent"], "accent-ink": c["accent_ink"],
-              "warn": c.get("warn", "#e5484d"), "ok": c.get("ok", "#30a46c"), "cap-hl": c.get("caption", c["accent"])}
+              "warn": c.get("warn", "#e5484d"), "ok": c.get("ok", "#30a46c"), "cap-hl": c.get("caption", c["accent"]),
+              "cap-hl-light": c.get("caption_light", c["accent"]), "logo-w": f"{float(brand.get('logo_width', 200)):g}px"}
     for theme, short in (("dark", "d"), ("light", "l")):
         for key, value in c[theme].items():
             values[f"{short}-{key}"] = value
@@ -316,10 +408,12 @@ def build_page(plan: dict, brand: dict, work: Path | None = None) -> tuple[str, 
     sections = "".join(
         f'<section class="sc theme-{s["theme"]}" data-t0="{s["t0"]}" data-t1="{s["t1"]}" data-tr="{s["tr"]}">{s["html"]}</section>'
         for s in timeline["scenes"])
-    data = {k: timeline[k] for k in ("dur", "caps", "shakes", "flashes")}
+    data = {k: timeline[k] for k in ("dur", "caps", "shakes", "flashes", "beats", "build", "brand")}
+    layer = ('<div id="glow"></div><div id="brand"><div id="bl">' + logo_html(brand, base) + '</div><div id="bw">' +
+             wordmark_html(brand) + "</div></div>")
     root = skill_dir() / "motion"
     page = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>" + css_vars(brand, base) +
-            (root / "base.css").read_text(encoding="utf-8") + "</style></head><body><div id=\"stage\">" + sections +
+            (root / "base.css").read_text(encoding="utf-8") + "</style></head><body><div id=\"stage\">" + sections + layer +
             "</div><div id=\"caps\"></div><div id=\"flash\"></div><script>const TL=" + json.dumps(data) +
             ";</script><script>" + (root / "runtime.js").read_text(encoding="utf-8") + "</script></body></html>")
     return page, timeline

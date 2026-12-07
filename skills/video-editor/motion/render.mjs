@@ -19,6 +19,8 @@ const tab = await browser.newPage({ viewport: { width: 540, height: 960 }, devic
 tab.on('pageerror', e => { console.error('PAGE ERROR', e.message); process.exitCode = 3; });
 await tab.goto(pathToFileURL(page).href);
 await tab.evaluate(() => document.fonts.ready);
+// every picture is decoded before the first frame, so none pops in late
+await tab.evaluate(() => Promise.all(Array.from(document.images).map(i => i.decode().catch(() => {}))));
 fs.mkdirSync(out, { recursive: true });
 if (mode === 'stills') {
   for (const t of a.split(',').map(Number)) {
