@@ -23,6 +23,14 @@ class DocsTests(unittest.TestCase):
             self.assertIn(link, text)
             self.assertTrue((ROOT / "skills/video-editor" / link.replace("docs/", "../../docs/")).resolve().exists() or (ROOT / link).exists())
 
+    def test_skill_covers_the_script_first_explainer(self):
+        text = (ROOT / "skills/video-editor/SKILL.md").read_text(encoding="utf-8")
+        for link in ("../../docs/script-playbook.md", "formats/explainer.md"):
+            self.assertIn(link, text)
+            self.assertTrue((ROOT / "skills/video-editor" / link).resolve().is_file())
+        for command in ("ve script check", "ve prompter", "ve script match"):
+            self.assertIn(command, text)
+
     def test_agents_md_points_to_skill(self):
         for name in ("AGENTS.md", "CLAUDE.md"):
             document = (ROOT / name).read_text(encoding="utf-8")

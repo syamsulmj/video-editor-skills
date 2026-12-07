@@ -11,6 +11,13 @@ Use the installed `ve` command. If it is outside PATH, run the skill's `ve.py` w
 
 Run `ve doctor`. Summarize any fixes in one sentence, ask once before running a repair, then rerun the check. Run `ve profile show`. If `needs_setup` is true, ask about the language, destination platform, caption accent colour, and whether to ask before choosing hooks and cuts. Save the answers with `ve profile set KEY VALUE`. Reply in the user's language unless their reply-language preference says otherwise.
 
+## Explaining to camera? Write the script first
+
+When the user wants to explain or teach something on camera and has no script yet, follow the [script playbook](../../docs/script-playbook.md): ask for the facts, write `script.json` with two or three hooks and an explain cue on the lines that need one, run `ve script check`, and show the hooks, lines and length for approval. Never invent facts.
+Then offer the teleprompter and start it only if they say yes: `ve prompter script.json` (add `--lan` to read it on a phone on the same Wi-Fi, and say that anyone on the network can open it while it runs). Stop it with Ctrl+C when they are done.
+After they record, run `ve transcribe`, then `ve script match script.json --work WORK` to keep the best take of each line and write `plan.json`. Tell them about any line it could not find. Continue with cut, build and render below, using the [explainer guide](formats/explainer.md).
+If they talked freely instead, pick `explainer` when they are teaching or explaining, and write the `explain` cues yourself.
+
 ## Find the clip and select a format
 
 Run `ve inbox` or use the clip the user provided. If they give a link, run `ve fetch URL`: it saves the video to the drop folder with a `.source.json` record of where it came from. Download only the user's own videos or ones they have the rights to edit. Run `ve probe CLIP` and make a contact sheet with `scripts/frame_sheet.py`. Look at the stills. Pick and name the closest preset. Ask only when two formats are equally plausible. Read that preset's guide in `formats/`.

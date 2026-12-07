@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the script-first explainer flow for talking to camera: the script playbook, `script.json` with alternative hooks and an explain cue per line, `ve script check` (validates, refuses a cue that repeats the spoken words, estimates the length at the language's reading pace) and `ve script match` (keeps the cleanest take of each line and writes the edit plan, naming any line it could not find).
+- Added `ve prompter`: a local, read-only teleprompter page that shows the script one line at a time, with text size and mirror controls. Local only unless `--lan` is given.
+- Added the `explainer` format and `explain` cues in edit plans (keyword, counter, list, compare, flow, stat, icons, image). Until the animation layer lands, cues render as the nearest card; `image` cues are skipped with a warning.
 - Added `ve fetch URL`: downloads one video from a link (YouTube, TikTok, Instagram and most video sites, via yt-dlp) into the drop folder as an MP4, with a `.source.json` record of the source. Capped at 1080p on `lite` and 2160p on `full`. Setup installs yt-dlp and `ve doctor` checks for it.
 - Promo scenes rebuilt for a punchier result: the hook starts mid-flood over a photo, notification banners stack without overlapping, the 3D phone shows its chat as it appears, new product-photo scenes (payment card that flips to Paid, booking confirmation), a dark-to-bright switch with a glow build, a logo slam with a bass hit and hat tip, a corner lockup and a big return on the end card.
 - Captions: one fixed gap between every word (fixes a highlighted word sticking to the one before), a bounce that cannot reach the neighbours, groups that fit on one line.

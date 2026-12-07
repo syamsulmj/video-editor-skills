@@ -62,6 +62,7 @@ It picks the best take of each line, removes the dead air, fixes the sound and t
 | --- | --- | --- | --- |
 | Talking head | A story, tip, or explanation | [Talking-head example](skills/video-editor/examples/talking-head/plan.json) | <img src="docs/images/talking-head.jpg" width="90" alt="Talking head preview"> |
 | Promo | A product demo, an offer or a price | [Promo example](skills/video-editor/examples/promo/plan.json) | <img src="docs/images/promo.jpg" width="90" alt="Promo preview"> |
+| Explainer | Teaching to camera from a script, with explain cues | [Explainer example](skills/video-editor/examples/explainer/plan.json) | Cues show as cards for now |
 | Listicle | Steps, tips or a recap | [Listicle example](skills/video-editor/examples/listicle/plan.json) | <img src="docs/images/listicle.jpg" width="90" alt="Listicle preview"> |
 | Promo, no camera | A shop, product or app when you have no footage | [Motion-promo example](skills/video-editor/examples/motion-promo/plan.json) | Made from animated scenes |
 | Room tour | Walking through a room and pointing out features | [Malay room-tour example](skills/video-editor/examples/room-tour/plan.json) | <img src="docs/images/room-tour.jpg" width="90" alt="Room tour preview"> |
