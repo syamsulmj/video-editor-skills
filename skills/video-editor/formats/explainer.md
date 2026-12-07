@@ -24,15 +24,16 @@ Write cues in the plan's `explain` list. Each has `type`, `at` (a quote that sta
 | `flow` | `steps`: `[{"text", "at"?}]` | A → B → C |
 | `stat` | `value`, `label` | a figure and what it means |
 | `icons` | `items`: `[{"icon", "label"}]` | a set of things |
-| `image` | `src`, `caption`? | a screenshot or photo the person gives you |
+| `image` | `src` (a path next to the plan), `caption`? | a screenshot or photo the person gives you |
 
-- Layout: `keyword`, `counter` and `stat` go in an `overlay`. `list`, `flow` and `compare` go `split`. Use `cutaway` at most once every 20 seconds.
+- Layout: `keyword`, `counter` and `stat` default to `overlay` (a card in the subtitle zone, moved off the face). The other types default to `split` (the speaker slides into the top half, the animation fills the bottom, subtitles sit under the speaker). `cutaway` fills the whole frame while the voice and subtitles carry on: use it at most once every 20 seconds.
+- A cue lasts until its `until` quote, or about 1.5 s (`keyword`), 2.5 s (`stat`, `counter`, `compare`, `icons`, `image`), or 1.5 s after the last item (`list`, `flow`). The next cue cuts it short.
 - One text layer: subtitles hide under `keyword`, `stat` and `counter`, because the cue is the caption then. The other types keep subtitles, so their text must not repeat the words spoken at that moment. Say "clean the fan" and show "Airflow", not "Clean the fan".
 - Ground every number and claim in what the person said or gave you.
-- For now, cues render as cards: `keyword` and `stat` become headlines, `counter` a pill, `list` and `flow` checklists, `compare` a strike, `icons` tiles. `image` waits for the animation layer.
+- The animations need the browser renderer (`ve motion setup`). Without it, `ve build` says so and renders the nearest card instead: `keyword` and `stat` become headlines, `counter` a pill, `list` and `flow` checklists, `compare` a strike, `icons` tiles; `image` is skipped. Layouts then fall back to the card placement.
 
 ## Review
 
 - Keep cuts outside spoken words.
-- Check the build stills: no cue covers the face, and nothing on screen says the same words twice.
+- Check the build stills (`overlay.py WORK cardqa` at a moment inside each cue): no cue covers the face, and nothing on screen says the same words twice. The stills show the animations over the unmoved footage; the split move happens in the render.
 - Skip a call-to-action card unless the user asks for one.
