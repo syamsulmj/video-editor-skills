@@ -142,8 +142,8 @@ def music_bed(np, scenes, dur):
     end = [s for s in scenes if s["type"] == "endcard"]
     if end:  # drop to silence just before the end card
         a = int((end[0]["t0"] - 0.7) * SR); b = int(end[0]["t0"] * SR)
-        if a > 0:
-            bed[a:b] *= np.linspace(1, 0, b - a)
+        if 0 < a < n:  # a shortened render (a hook) can stop before the fade starts
+            bed[a:b] *= np.linspace(1, 0, b - a)[:n - a]
     x = np.arange(n) / SR
     bed *= np.minimum(1, x / 0.1) * np.minimum(1, (dur - x) / 1.6).clip(0, 1)
     return bed / (abs(bed).max() or 1) * 0.55

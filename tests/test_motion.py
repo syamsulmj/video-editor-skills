@@ -314,3 +314,14 @@ class MotionBrowserTests(unittest.TestCase):
         phone = next(s for s in self.tl["scenes"] if "ph3" in s["html"])
         boxes = self.probe([round(phone["t0"] + 0.5, 2)], ".msg")[0]
         self.assertGreaterEqual(len(boxes), 2)
+
+
+class MusicBedTests(unittest.TestCase):
+    def test_bed_cut_short_before_the_end_card(self):
+        # Hook renders stop after the opening scene but keep every scene in the timeline.
+        from ve import motion_audio
+        np = motion_audio._np()
+        scenes = [{"type": "hook", "theme": "dark", "t0": 0.0, "t1": 5.0},
+                  {"type": "endcard", "theme": "bright", "t0": 27.1, "t1": 31.8}]
+        bed = motion_audio.music_bed(np, scenes, 5.0)
+        self.assertEqual(len(bed), int(motion_audio.SR * 5.0))
