@@ -23,8 +23,11 @@ if (mode === 'shoot') {   // page is a URL here: load it like a phone does, let 
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
   const tab = await phone.newPage();
   await tab.goto(page, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => tab.waitForLoadState('load'));
+  setTimeout(() => { console.error(`Gave up on ${page}: it kept loading for 2 minutes.`); process.exit(4); }, 120000).unref();
   await tab.waitForTimeout(1500);
-  await tab.evaluate(() => Promise.all(Array.from(document.images).map(i => i.decode().catch(() => {}))));
+  // pictures get 10 s to decode; maps and feeds that never stop loading are shot as they are
+  await Promise.race([tab.evaluate(() => Promise.all(Array.from(document.images).map(i => i.decode().catch(() => {})))),
+                      tab.waitForTimeout(10000)]);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   await tab.screenshot({ path: out, fullPage: fps === 'full' });
   if (process.argv[8] === 'links') {
