@@ -3,7 +3,7 @@
 
 Usage: compose.py <workdir> <out.mp4> [--no-music] [--lufs -14]
 
-Inputs in <workdir>: cut.mov, captions.mov (ProRes 4444 with alpha), music.wav (optional),
+Inputs in <workdir>: cut.mov, captions.mov (ProRes 4444 with alpha), music.wav (optional), explain.json (optional),
 overlays.json (optional): [{"file": "img.png", "start": 3.2, "end": 5.0, "x": 90, "y": 260, "w": 900}]
 (PNG/JPG placed on top for that time range; keep y+h above 1440 so the Shorts UI never covers it).
 
@@ -12,7 +12,11 @@ Then two-pass loudnorm I=-14 TP=-1 LRA=11 linear on the mix (YouTube/IG never tu
 -1 dBFS safety limiter after it (loud, already-mastered exports could still peak at 0 dBFS).
 Video: H.264 CRF 16, yuv420p, 1080x1920, source frame rate, +faststart. Prints LUFS and true peak.
 """
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from platform_tools import find_tool
+from ve.explain_layer import split_filters
 import argparse, json, math, os, re, subprocess
 
 ap = argparse.ArgumentParser(); ap.add_argument("work"); ap.add_argument("out")
@@ -26,7 +30,10 @@ peak = float(re.findall(r"Peak level dB:\s+(-?[\d.inf]+)", subprocess.run(
 gain = max(0, math.floor(-1 - peak)) if math.isfinite(peak) else 0
 
 inputs = ["-i", P("cut.mov"), "-i", P("captions.mov")]
-fc = ["[0:v][1:v]overlay=0:0:format=auto[v0]"]
+# split explain cues: the speaker moves into the top half while the animation fills the bottom (explain.json)
+cues = json.load(open(P("explain.json"), encoding="utf-8"))["cues"] if os.path.exists(P("explain.json")) else []
+fc, base = split_filters(cues)
+fc.append(f"[{base}][1:v]overlay=0:0:format=auto[v0]")
 last = "v0"; idx = 2
 ovs = json.load(open(P("overlays.json"), encoding="utf-8")) if os.path.exists(P("overlays.json")) else []
 for k, o in enumerate(ovs):

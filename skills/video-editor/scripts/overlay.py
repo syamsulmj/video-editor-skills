@@ -1,4 +1,5 @@
 """Caption + card overlay: captions plus the cards from scenes.json, as one ProRes 4444 layer (captions.mov).
+Explain animation frames (explain/frames/NNNNN.png, drawn by ve build) go underneath.
 Two caption styles (chunks.json "style"):
   "subtitle" (default): small white subtitle line that cuts in whole; `key` words bold, `ital` words italic.
   "karaoke": bigger Inter Bold, unspoken words dim, spoken words white, `key` words orange.
@@ -106,8 +107,20 @@ def ease(x):
     x = min(1, max(0, x)); return 1 - (1 - x) ** 3
 
 
+XFRAMES = os.path.join(work, "explain", "frames")  # animated explain cues (ve build), under cards and captions
+
+
+def explain_at(t):
+    path = os.path.join(XFRAMES, f"{int(round(t * FPS)):05d}.png")
+    if not os.path.isfile(path): return None
+    with Image.open(path) as im:
+        return im.convert("RGBA")  # a fully opaque frame (a cutaway) comes as RGB
+
+
 def frame(t):
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    x = explain_at(t)
+    if x is not None: out.alpha_composite(x if x.size == (W, H) else x.resize((W, H)))
     if eng: eng.frame(t, out)
     if any(a <= t < b for a, b in hide): return out
     for c in chunks:

@@ -9,7 +9,9 @@ import subprocess
 import sys
 import tempfile
 
-from . import profile
+import shutil
+
+from . import explain_layer, machine, profile
 from .inbox import next_export_path
 from .lang import load_language, load_user_glossary, read_transcript
 from .layout import build_layout, write_layout
@@ -128,6 +130,37 @@ def _claim_work(work, clip, info):
         json.dump({"clip": clip, "probe": info}, file, ensure_ascii=False, indent=2)
 
 
+def _explain_renderer() -> str:
+    """Empty when the browser renderer can draw explain animations, otherwise what is missing."""
+    from .motion import renderer_status
+    return renderer_status()
+
+
+def _cut_fps(work) -> float:
+    return float(Fraction(probe(str(Path(work) / "cut.mov")).get("fps", "30")))
+
+
+NO_RENDERER = ("The browser renderer isn't installed, so explain cues render as cards "
+               "(ve motion setup adds the animations).")
+
+
+def _draw_explain(work, timed, words, caption_y, settings, plan):
+    """After facesafe: place each cue clear of the face, adjust the subtitles, and render the frames."""
+    data = _read_json(work / "explain.json")
+    faces = data.get("faces") or [None] * len(timed)
+    placed = explain_layer.place(timed, faces, caption_y)
+    chunks = _read_json(work / "chunks.json")
+    _write_json(work / "chunks.json", explain_layer.caption_edits(placed, chunks, words))
+    _write_json(work / "explain.json", {"cues": placed, "faces": faces})
+    page = work / "explain" / "explain.html"
+    page.write_text(explain_layer.build_page(placed, settings["accent"], Path(plan.get("_dir", work))), encoding="utf-8")
+    fps = _cut_fps(work)
+    total = sum(segment["ef"] - segment["sf"] for segment in _read_json(work / "segments.json"))
+    frames = work / "explain" / "frames"
+    explain_layer.render_frames(page, frames, explain_layer.frame_ranges(placed, fps, total), fps,
+                                machine.settings()["chunk_frames"])
+
+
 def _export(settings, clip):
     return next_export_path(Path(settings["inbox"]).expanduser(), Path(clip).stem)
 
@@ -185,22 +218,34 @@ def _stage(stage, clip, work, settings, info, plan, *, dry=False, out=None):
             _write_json(work / "chunks.json", build_chunks(words, captions, language))
             cards = [] if settings["cards"] == "none" else plan.get("cards", [])
             glass = cards == "glass"
+            shutil.rmtree(work / "explain", ignore_errors=True)  # frames from an earlier build must not linger
+            (work / "explain.json").unlink(missing_ok=True)
+            timed = None
             if settings["cards"] != "none" and plan.get("explain"):
-                # Until the HTML animation layer exists, every explain cue renders as its nearest card.
-                from .explain import to_cards
-                cue_cards, warnings = to_cards(plan["explain"])
-                cards = ([] if glass else list(cards)) + cue_cards
-                for warning in warnings:
-                    print(warning, file=sys.stderr)
+                timed = explain_layer.time_cues(plan["explain"], words)  # the text-layer check runs either way
+                if _explain_renderer():
+                    print(NO_RENDERER, file=sys.stderr)
+                    from .explain import to_cards
+                    cue_cards, warnings = to_cards(plan["explain"])
+                    cards = ([] if glass else list(cards)) + cue_cards
+                    for warning in warnings:
+                        print(warning, file=sys.stderr)
+                    timed = None
+                else:
+                    (work / "explain").mkdir()
+                    _write_json(work / "explain.json", {"cues": timed})
             hook = plan.get("hook") if settings["hook"] != "never" else None
             scenes = build_scenes(cards, hook, words)
             if settings["cards"] == "glass" or glass:
                 scenes["cards"] = "glass"
             _write_json(work / "scenes.json", scenes)
             platform = load_platform(plan.get("platform", settings["platform"]))
-            write_layout(work, build_layout(zones_for(platform, style), settings["accent"],
-                                            settings["caption_font"], style, skill_dir() / "assets/fonts"))
+            layout = build_layout(zones_for(platform, style), settings["accent"],
+                                  settings["caption_font"], style, skill_dir() / "assets/fonts")
+            write_layout(work, layout)
         run(plan_commands(clip, work, settings, info, config, stage), env, dry_run=dry)
+        if not dry and timed:
+            _draw_explain(work, timed, words, layout["caption_y"], settings, plan)
     else:
         config["explicit_output"] = out is not None
         out = Path(out).expanduser() if out else _export(settings, clip)
@@ -254,6 +299,8 @@ def execute(stage, args):
         _default_work(settings, clip) if clip else Path(args.plan).resolve().parent
     )
     plan = load_plan(args.plan) if hasattr(args, "plan") else {}
+    if hasattr(args, "plan"):
+        plan["_dir"] = str(Path(args.plan).expanduser().resolve().parent)  # explain images sit next to the plan
     if stage == "transcribe":
         if args.lang:
             plan["language"] = args.lang

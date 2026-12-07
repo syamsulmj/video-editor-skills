@@ -1,5 +1,6 @@
 """Caption safe zone: move any caption line that would sit on the speaker's face to just under the chin.
-Usage: facesafe.py <work>      (reads cut.mov, words_cut.json, chunks.json; writes "ys" into chunks.json)
+Usage: facesafe.py <work>      (reads cut.mov, words_cut.json, chunks.json; writes "ys" into chunks.json,
+                                and "faces" [top, chin] per cue into explain.json when it exists)
 
 For each caption line it reads its start, middle and end frame (half size, all in one ffmpeg pass), finds
 the face with YuNet, and moves an overlapping caption to just below the lowest chin seen. A chin too low for that (caption would pass y 1560, where TikTok's own text starts) puts the
@@ -61,11 +62,20 @@ for k, ids in enumerate(cfg["chunks"]):
     a, b = words[ids[0]][0], words[ids[-1]][1]
     for t in (a + 0.05, (a + b) / 2, max(a + 0.05, b - 0.05)):
         want.setdefault(int(round(t * fps)), set()).add(k)
+# explain cues (ve build writes explain.json first): the face at each cue's start, middle and end
+XP = os.path.join(work, "explain.json")
+explain = json.load(open(XP, encoding="utf-8")) if os.path.exists(XP) else None
+cue_want = {}
+for k, cue in enumerate(explain["cues"] if explain else []):
+    a, b = cue["t0"], cue["t1"]
+    for t in (a + 0.05, (a + b) / 2, max(a + 0.05, b - 0.05)):
+        cue_want.setdefault(int(round(t * fps)), set()).add(k)
+cue_faces = [[] for _ in (explain["cues"] if explain else [])]
 # One decode pass avoids an ffmpeg select expression with hundreds of frame numbers.
 faces = [[] for _ in cfg["chunks"]]
-if want:
+if want or cue_want:
     detector = FaceDetector()
-    frame_count = max(want) + 1
+    frame_count = max([*want, *cue_want]) + 1
     command = [FF, "-v", "error", "-i", src, "-vf", "scale=540:960",
                "-frames:v", str(frame_count), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     with subprocess.Popen(command, stdout=subprocess.PIPE) as dec:
@@ -74,11 +84,13 @@ if want:
                 buf = dec.stdout.read(540 * 960 * 3)
                 if len(buf) < 540 * 960 * 3:
                     break
-                if n in want:
+                if n in want or n in cue_want:
                     box = detector.largest(Image.frombytes("RGB", (540, 960), buf))
                     if box is not None:
-                        for k in want[n]:
+                        for k in want.get(n, ()):
                             faces[k].append((box[0] * SCALE, box[1] * SCALE))
+                        for k in cue_want.get(n, ()):
+                            cue_faces[k].append((box[0] * SCALE, box[1] * SCALE))
             if dec.wait():
                 raise subprocess.CalledProcessError(dec.returncode, command)
         finally:
@@ -92,6 +104,10 @@ for k, boxes in enumerate(faces):
     y = int(chin + MARGIN)
     if y > LOW: y = int(max(300, top - MARGIN))  # face too low: put it above the head
     ys[str(k)] = y; moved.append(k)
+if explain is not None:
+    explain["faces"] = [[min(b[0] for b in boxes), max(b[1] for b in boxes)] if boxes else None for boxes in cue_faces]
+    json.dump(explain, open(XP, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"faces found for {sum(1 for f in explain['faces'] if f)} of {len(explain['faces'])} explain cues")
 cfg["ys"] = ys
 json.dump(cfg, open(os.path.join(work, "chunks.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(f"{len(moved)} of {len(cfg['chunks'])} lines moved off the face: " + ", ".join(f"{k}->{ys[str(k)]}" for k in moved))

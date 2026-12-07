@@ -58,6 +58,17 @@ class OverlayTests(unittest.TestCase):
         with Image.open(GOLDEN) as expected:
             self.assertIsNone(ImageChops.difference(expected, self.render()).getbbox())
 
+    def test_explain_frames_sit_under_the_captions(self):
+        from PIL import Image
+
+        frames = self.root / "explain" / "frames"
+        frames.mkdir(parents=True)
+        Image.new("RGB", (1080, 1920), (0, 200, 0)).save(frames / "00030.png")  # a cutaway frame comes as RGB
+        self.write("scenes.json", {"scenes": []})
+        image = self.render()
+        r, g, b = image.getpixel((10, 10))
+        self.assertTrue(g > 150 and r < 60 and b < 60, (r, g, b))
+
     def test_layout_accent_changes_frame(self):
         from PIL import ImageChops
 
@@ -91,3 +102,35 @@ class OverlayTests(unittest.TestCase):
 
                 with Image.open(self.root / "qa_cards.jpg") as image:
                     image.crop((0, 0, 360, 640)).resize((225, 400)).save(destination / f"{fmt}.jpg", quality=88)
+
+
+@unittest.skipUnless(os.environ.get("VE_RUN_RENDER_TESTS") == "1", "enable render tests under the shared lock")
+class ComposeSplitTests(unittest.TestCase):
+    def test_split_moves_the_speaker_into_the_top_half(self):
+        from PIL import Image
+
+        if not shutil.which("ffmpeg"):
+            self.skipTest("needs FFmpeg")
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        ramp = Image.linear_gradient("L").resize((1080, 1920)).convert("RGB")
+        ramp.save(root / "ramp.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-loop", "1", "-r", "30", "-i", str(root / "ramp.png"), "-f", "lavfi",
+                        "-i", "sine=frequency=440:sample_rate=48000", "-t", "3", "-c:v", "libx264", "-pix_fmt",
+                        "yuv420p", "-c:a", "pcm_s16le", "-shortest", str(root / "cut.mov")], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0.0:s=1080x1920:r=30,format=rgba",
+                        "-t", "3", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le",
+                        str(root / "captions.mov")], check=True)
+        (root / "explain.json").write_text(json.dumps({"cues": [
+            {"type": "list", "layout": "split", "t0": 1.0, "t1": 2.6, "crop_y": 600}]}), encoding="utf-8")
+        subprocess.run([sys.executable, str(SKILL / "scripts/compose.py"), str(root), str(root / "out.mp4"),
+                        "--no-music"], check=True, capture_output=True)
+
+        def row(t):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", str(root / "out.mp4"), "-frames:v", "1",
+                            str(root / "f.png")], check=True)
+            with Image.open(root / "f.png") as frame:
+                return frame.convert("L").getpixel((540, 100))
+
+        before, during = row(0.5), row(1.8)
+        self.assertLess(abs(before - 100 * 255 / 1920), 8)           # untouched: row 100 of the source
+        self.assertLess(abs(during - 700 * 255 / 1920), 8)           # split: row 600 + 100 of the source

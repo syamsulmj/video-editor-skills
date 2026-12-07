@@ -51,7 +51,7 @@ class PipelineTests(unittest.TestCase):
         self.profile["music"] = "my music.wav"
         self.assertIn("music_bed", self.names(self.commands("render")))
 
-    def build_explainer(self, cards="auto", plan_cards=None):
+    def build_explainer(self, cards="auto", plan_cards=None, renderer="Node.js is missing."):
         example = SKILL / "examples" / "explainer"
         work = Path(self.work)
         (work / "words_cut.json").write_text((example / "transcript_words.json").read_text(encoding="utf-8"), encoding="utf-8")
@@ -59,7 +59,13 @@ class PipelineTests(unittest.TestCase):
         if plan_cards is not None:
             plan["cards"] = plan_cards
         settings = {**self.profile, "language": "en", "cards": cards}
-        with patch.object(pipeline, "run"), contextlib.redirect_stderr(io.StringIO()):
+        (work / "segments.json").write_text(json.dumps([{"start": 0, "end": 20, "sf": 0, "ef": 600, "chunks": []}]))
+        self.rendered, self.err = [], io.StringIO()
+        with patch.object(pipeline, "run"), contextlib.redirect_stderr(self.err), \
+                patch.object(pipeline, "_explain_renderer", return_value=renderer), \
+                patch.object(pipeline, "_cut_fps", return_value=30.0), \
+                patch.object(pipeline.explain_layer, "render_frames",
+                             side_effect=lambda *a, **k: self.rendered.append(a)):
             pipeline._stage("build", self.clip, work, settings, self.info, plan)
         return [scene["type"] for scene in json.loads((work / "scenes.json").read_text(encoding="utf-8"))["scenes"]], \
             json.loads((work / "scenes.json").read_text(encoding="utf-8"))["scenes"]
@@ -75,6 +81,31 @@ class PipelineTests(unittest.TestCase):
         scenes = json.loads((Path(self.work) / "scenes.json").read_text(encoding="utf-8"))
         self.assertEqual(scenes["cards"], "glass")
         self.assertEqual([scene["type"] for scene in scenes["scenes"]], ["pill", "checklist"])
+
+    def test_build_without_renderer_says_how_to_get_animations(self):
+        self.build_explainer()
+        self.assertIn("ve motion setup", self.err.getvalue())
+        self.assertFalse((Path(self.work) / "explain.json").exists())
+
+    def test_build_with_renderer_draws_the_explain_layer(self):
+        stale = Path(self.work) / "explain" / "frames"
+        stale.mkdir(parents=True)
+        (stale / "00001.png").write_bytes(b"old")
+        types, _ = self.build_explainer(renderer="")
+        self.assertEqual(types, [])  # no cards: the cues are animations now
+        cues = json.loads((Path(self.work) / "explain.json").read_text(encoding="utf-8"))["cues"]
+        self.assertEqual([(c["type"], c["layout"]) for c in cues], [("counter", "overlay"), ("list", "split")])
+        self.assertIn("y", cues[0])
+        self.assertEqual(cues[1]["crop_y"], 300)
+        chunks = json.loads((Path(self.work) / "chunks.json").read_text(encoding="utf-8"))
+        self.assertIn([cues[0]["t0"], cues[0]["t1"]], chunks["hide"])
+        self.assertIn(880, chunks["ys"].values())
+        self.assertEqual(len(self.rendered), 1)
+        page, out, ranges, fps = self.rendered[0][:4]
+        self.assertTrue(page.is_file())
+        self.assertEqual((out, fps), (stale, 30.0))
+        self.assertEqual(ranges[0][0], int(cues[0]["t0"] * 30))
+        self.assertFalse((stale / "00001.png").exists())
 
     def test_build_without_cards_shows_no_cues(self):
         self.assertEqual(self.build_explainer(cards="none")[0], [])
