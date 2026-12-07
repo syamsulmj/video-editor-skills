@@ -248,3 +248,16 @@ def _motion_run(args):
 
 
 register("motion", _motion_args, _motion_run)
+
+
+def _voiceover_args(parser):
+    from .voiceover_cli import add_args
+    add_args(parser)
+
+
+def _voiceover_run(args):
+    from .voiceover_cli import run
+    return run(args)
+
+
+register("voiceover", _voiceover_args, _voiceover_run)
