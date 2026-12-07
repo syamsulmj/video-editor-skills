@@ -285,6 +285,8 @@ def add_args(stage, parser):
         parser.add_argument("clip")
     if stage in ("cut", "build", "edit"):
         parser.add_argument("--plan", required=True)
+    if stage == "render":
+        parser.add_argument("--plan", help="defaults to the plan ve build last used in this work folder")
     if stage in ("render", "edit"):
         parser.add_argument("--out")
     if stage == "transcribe":
@@ -292,6 +294,24 @@ def add_args(stage, parser):
         parser.add_argument("--model")
     parser.add_argument("--work")
     parser.add_argument("--dry-run", action="store_true")
+
+
+USED_PLAN = "plan.used.json"  # the plan cut/build last ran with, so a plain `ve render` keeps its music and denoise
+
+
+def _plan_for(stage: str, plan_path: str | None, work: Path, dry: bool) -> dict:
+    """The plan for this stage: the one given, else (for render) the one build last used, else none."""
+    saved = Path(work) / USED_PLAN
+    if plan_path:
+        plan = load_plan(plan_path)
+        plan["_dir"] = str(Path(plan_path).expanduser().resolve().parent)  # explain images sit next to the plan
+        if not dry and stage in ("cut", "build", "edit"):
+            Path(work).mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        return plan
+    if stage == "render" and saved.is_file():
+        return json.loads(saved.read_text(encoding="utf-8"))
+    return {}
 
 
 def execute(stage, args):
@@ -302,9 +322,7 @@ def execute(stage, args):
     work = Path(args.work).expanduser() if args.work else (
         _default_work(settings, clip) if clip else Path(args.plan).resolve().parent
     )
-    plan = load_plan(args.plan) if hasattr(args, "plan") else {}
-    if hasattr(args, "plan"):
-        plan["_dir"] = str(Path(args.plan).expanduser().resolve().parent)  # explain images sit next to the plan
+    plan = _plan_for(stage, getattr(args, "plan", None), work, args.dry_run)
     if stage == "transcribe":
         if args.lang:
             plan["language"] = args.lang
