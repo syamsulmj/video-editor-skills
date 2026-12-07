@@ -23,8 +23,8 @@ class PathsTests(unittest.TestCase):
         with patch.object(paths, "cache_dir", return_value=cache), patch.object(paths.os, "name", "nt"):
             self.assertEqual(paths.venv_python(), cache / "venv" / "Scripts" / "python.exe")
 
-    def test_missing_tool_message_mentions_doctor(self):
-        with self.assertRaisesRegex(FileNotFoundError, "ve doctor"):
+    def test_missing_tool_message_points_to_setup(self):
+        with self.assertRaisesRegex(FileNotFoundError, "not installed yet.*setup"):
             paths.find_tool("video-editor-test-nonexistent-tool")
 
     def test_path_with_spaces_and_accents(self):

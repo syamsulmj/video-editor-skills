@@ -35,7 +35,7 @@ def find_tool(name: str) -> str:
             if local.is_file() and os.access(local, os.X_OK):
                 return str(local)
     raise FileNotFoundError(
-        f"{name} is missing. Run ve doctor, then bash setup.sh (macOS/Linux) or setup.ps1 (Windows)."
+        f"{name} is not installed yet. Run the setup script: bash setup.sh (macOS/Linux) or setup.ps1 (Windows)."
     )
 
 

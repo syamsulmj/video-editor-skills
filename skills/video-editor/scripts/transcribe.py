@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verbatim chunk-per-pause transcription of ONE clip with whisper.cpp (fillers and retakes kept).
 
-Usage: transcribe.py <clip> <workdir> [--model PATH] [--lang CODE] [--prompt TEXT] [--workers N]
+Usage: transcribe.py <clip> <workdir> [--model PATH] [--lang CODE] [--prompt TEXT] [--workers N] [--batch SECONDS]
 
 Splits the clip's audio at every pause >= 0.30 s, transcribes each chunk alone (so repeated phrases,
 i.e. retakes, are never merged), and writes:
@@ -74,8 +74,11 @@ def transcribe(model, wav, offset, lang="auto", prompt=""):
     if prompt:
         command += ["--prompt", prompt]
     command += ["-ml", "1", "-sow", "-oj", "-of", wav[:-4]]
+    saved = wav[:-4] + ".json"
     try:
-        subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
+        # A finished chunk keeps its result, so an interrupted run resumes where it stopped.
+        if not (os.path.isfile(saved) and os.path.getmtime(saved) >= os.path.getmtime(wav)):
+            subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or "")[-1500:]
         if exc.returncode == 10:
@@ -94,6 +97,55 @@ def transcribe(model, wav, offset, lang="auto", prompt=""):
     return re.sub(r"\s+", " ", " ".join(w["w"] for w in words)).strip(), words
 
 
+BATCH_GAP = 0.6
+
+
+def plan_batches(lengths, limit, gap=BATCH_GAP):
+    """Group consecutive chunk indexes so each group fits one whisper window (limit seconds)."""
+    groups, current, used = [], [], 0.0
+    for i, n in enumerate(lengths):
+        need = n + (gap if current else 0)
+        if current and used + need > limit:
+            groups.append(current); current, used = [], 0.0; need = n
+        current.append(i); used += need
+    if current: groups.append(current)
+    return groups
+
+
+def split_batch_words(words, slots, gap=BATCH_GAP):
+    """Give each word of a batch back to its own chunk. slots = [(start_in_batch, length, chunk_offset)]."""
+    out = [[] for _ in slots]
+    for w in words:
+        mid = (w["start"] + w["end"]) / 2
+        k = 0
+        for j, (start, length, _) in enumerate(slots):
+            if mid >= start - gap / 2: k = j
+        start, length, offset = slots[k]
+        a = min(max(w["start"] - start, 0), length); b = min(max(w["end"] - start, 0), length)
+        out[k].append({"w": w["w"], "start": round(offset + a, 2), "end": round(offset + max(b, a), 2)})
+    return out
+
+
+def transcribe_batched(model, cdir, raw, sr, jobs, spans, limit, lang, prompt):
+    """One whisper call per group of chunks (CPU-only machines pay a full 30 s window per call)."""
+    outs = [None] * len(jobs)
+    for n, group in enumerate(plan_batches([e - s for s, e in spans], limit)):
+        pcm, slots, t = b"", [], 0.0
+        for i in group:
+            s2, e2 = spans[i]
+            if pcm: pcm += b"\0\0" * int(BATCH_GAP * sr); t += BATCH_GAP
+            part = raw[int(s2 * sr) * 2:int(e2 * sr) * 2]
+            slots.append((t, len(part) / 2 / sr, s2)); pcm += part; t += len(part) / 2 / sr
+        p = os.path.join(cdir, f"b{n:03d}.wav")
+        if not (os.path.isfile(p) and os.path.getsize(p) == len(pcm) + 44):
+            o = wave.open(p, "wb"); o.setnchannels(1); o.setsampwidth(2); o.setframerate(sr)
+            o.writeframes(pcm); o.close()
+        _, words = transcribe(model, p, 0, lang, prompt)
+        for i, ws in zip(group, split_batch_words(words, slots)):
+            outs[i] = (re.sub(r"\s+", " ", " ".join(w["w"] for w in ws)).strip(), ws)
+    return outs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clip")
@@ -102,6 +154,8 @@ def main():
     parser.add_argument("--lang", default="auto")
     parser.add_argument("--prompt")
     parser.add_argument("--workers", type=int)
+    parser.add_argument("--batch", type=float, help="seconds of speech per whisper call; 0 = one call per pause "
+                        "(default 0 on macOS, 25 elsewhere, because CPU-only machines are slow per call)")
     args = parser.parse_args()
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be a positive integer")
@@ -116,10 +170,18 @@ def main():
     segs = split(r, TH, GAP); jobs = []
     for i, (s, e) in enumerate(segs):
         s2 = max(0, s - PAD); e2 = min(dur, e + PAD); p = os.path.join(cdir, f"{i:03d}.wav")
-        o = wave.open(p, "wb"); o.setnchannels(1); o.setsampwidth(2); o.setframerate(sr)
-        o.writeframes(raw[int(s2 * sr) * 2:int(e2 * sr) * 2]); o.close(); jobs.append((p, s2))
-    with ThreadPoolExecutor(args.workers or workers()) as ex:
-        outs = list(ex.map(lambda j: transcribe(model, *j, args.lang, prompt), jobs))
+        data = raw[int(s2 * sr) * 2:int(e2 * sr) * 2]
+        if not (os.path.isfile(p) and os.path.getsize(p) == len(data) + 44):  # keep unchanged chunks (and their results)
+            o = wave.open(p, "wb"); o.setnchannels(1); o.setsampwidth(2); o.setframerate(sr)
+            o.writeframes(data); o.close()
+        jobs.append((p, s2))
+    limit = args.batch if args.batch is not None else (0 if sys.platform == "darwin" else 25)
+    if limit > 0:
+        spans = [(max(0, s - PAD), min(dur, e + PAD)) for s, e in segs]
+        outs = transcribe_batched(model, cdir, raw, sr, jobs, spans, limit, args.lang, prompt)
+    else:
+        with ThreadPoolExecutor(args.workers or workers()) as ex:
+            outs = list(ex.map(lambda j: transcribe(model, *j, args.lang, prompt), jobs))
     chunks = []
     for (s, e), (text, words) in zip(segs, outs):
         flag = "prompt-echo?" if text and prompt and text.lower().strip(" .") in prompt.lower() else None

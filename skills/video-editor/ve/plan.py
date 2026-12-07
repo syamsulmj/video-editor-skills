@@ -228,6 +228,8 @@ def build_scenes(plan_cards: list[dict] | str, hook: dict | None, words: list[ph
     for card in plan_cards:
         start = _match(words, card["at"], cursor).start if "at" in card else cursor
         scene = _scene_fields(card, words, start, scene=True)
+        if scene.get("type") in ("hook", "headline") and all(isinstance(line, str) for line in scene["lines"]):
+            scene["lines"] = _hook_lines(scene["lines"])  # plain text with **bold** and *italic*
         scene.setdefault("t0", start)
         scene.setdefault("t1", start + hold)
         if scene["t1"] <= start:

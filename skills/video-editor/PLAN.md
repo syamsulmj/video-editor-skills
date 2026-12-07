@@ -20,4 +20,20 @@ The plan uses the words in the transcript to mark cuts and times. Copy exact quo
 - Card `at` starts the card. `until` ends it after the quoted phrase. A card with no end quote holds for 2.5 seconds. Nested items can have their own `at`, `tick_at`, `fill_at` or `strike_at`.
 - Plans for silent footage still have a `keep` entry. The silent pipeline retains the full clip. Leave quote-timed cards and hooks empty.
 
+## Card types
+
+Every card has `type` and `at` (a quote that starts it). `until` is an optional quote that ends it.
+
+| type | other fields | use for |
+| --- | --- | --- |
+| `pill` | `text` | a price, number or short label |
+| `headline` | `lines`: a list of text lines; `**bold**` is accent-coloured, `*italic*` is serif | a key idea |
+| `tiles` | `title`, `items`: `[{"icon": "🛏️", "name": "Katil king", "at": "quote"}]` | features or amenities |
+| `checklist` | `title`, `rows`: `[{"icon": "1", "name": "Step", "at": "quote"}]` | steps or tips |
+| `bars` | `title`, `rows` | compared amounts |
+| `strike` | `from`, `to` | an old price crossed out |
+| `cta` | `name` | a call to action, only when asked for |
+
+The examples folders show working plans for each format.
+
 See each format's `examples/` folder for a plan and matching transcript.

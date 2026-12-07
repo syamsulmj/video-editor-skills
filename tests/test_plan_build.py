@@ -45,6 +45,12 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(result["lines"][1][0]["style"], "serif")
         self.assertEqual(result["t1"], 1.45)
 
+    def test_headline_card_takes_plain_text_lines(self):
+        card = {"type": "headline", "at": "the room", "lines": ["The **room**", "is *bright*"]}
+        lines = build_scenes([card], None, words())["scenes"][0]["lines"]
+        self.assertEqual(lines[0][-1], {"text": "room", "style": "sans", "color": "orange"})
+        self.assertEqual(lines[1][-1]["style"], "serif")
+
     def test_scene_without_until_gets_hold(self):
         result = build_scenes([{"type": "pill", "text": "Room", "at": "the room"}], None, words())
         self.assertEqual(result["scenes"][0]["t1"], 2.8)

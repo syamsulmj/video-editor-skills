@@ -24,6 +24,11 @@ class SetupTests(unittest.TestCase):
             self.assertIn(word, result)
         self.assertNotIn("ggml-large-v3.bin", result)
 
+    def test_setup_sh_has_checked_no_root_fallback(self):
+        script = (ROOT / "setup.sh").read_text(encoding="utf-8")
+        for word in ("VE_NO_ROOT", "johnvansickle.com", "md5sum", "--without-pip", "get-pip.py", "pip install --quiet cmake"):
+            self.assertIn(word, script.replace('-m pip install', 'pip install'))
+
     def test_setup_ps1_has_same_steps(self):
         script = (ROOT / "setup.ps1").read_text(encoding="utf-8")
         for word in ("winget", "models", "fetch", ".agents\\skills", "VE_DRY_RUN", "doctor"):

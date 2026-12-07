@@ -52,6 +52,35 @@ class NativeTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 transcribe.transcribe('model.bin', 'clip.wav', 0)
 
+    def test_finished_chunk_is_not_transcribed_again(self):
+        import tempfile, json, transcribe
+        with tempfile.TemporaryDirectory() as directory:
+            wav = Path(directory) / "000.wav"
+            wav.write_bytes(b"RIFF")
+            wav.with_suffix(".json").write_text(json.dumps({"transcription": [
+                {"text": " hello", "offsets": {"from": 0, "to": 400}}]}), encoding="utf-8")
+            with patch.object(transcribe, 'find_tool', return_value='whisper-cli'), \
+                    patch.object(transcribe.subprocess, 'run') as run:
+                text, words = transcribe.transcribe('model.bin', str(wav), 2)
+            run.assert_not_called()
+            self.assertEqual((text, words[0]["start"]), ("hello", 2.0))
+
+    def test_chunks_are_grouped_into_whisper_windows(self):
+        import transcribe
+        self.assertEqual(transcribe.plan_batches([10, 10, 3, 12, 30, 2], 25),
+                         [[0, 1, 2], [3], [4], [5]])
+        self.assertEqual(transcribe.plan_batches([], 25), [])
+
+    def test_batch_words_return_to_their_own_chunk(self):
+        import transcribe
+        slots = [(0.0, 2.0, 10.0), (2.6, 1.0, 40.0)]
+        words = [{"w": "a", "start": 0.1, "end": 0.5}, {"w": "b", "start": 1.5, "end": 2.2},
+                 {"w": "c", "start": 2.7, "end": 3.0}]
+        first, second = transcribe.split_batch_words(words, slots)
+        self.assertEqual([w["w"] for w in first], ["a", "b"])
+        self.assertEqual(first[1]["end"], 12.0)
+        self.assertEqual((second[0]["w"], second[0]["start"]), ("c", 40.1))
+
 
 if __name__ == '__main__':
     unittest.main()
