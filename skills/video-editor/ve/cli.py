@@ -195,6 +195,26 @@ register("export-name", _export_args, _export_run)
 register("trash", _trash_args, _trash_run)
 
 
+def _tidy_args(parser):
+    parser.add_argument("work", nargs="*", help="work folders (default: every one under the drop folder)")
+
+
+def _tidy_run(args):
+    from pathlib import Path
+    from . import profile, tidy
+
+    folders = [Path(w).expanduser() for w in args.work] or tidy.work_folders(Path(profile.load()[0]["inbox"]))
+    total = 0
+    for folder in folders:
+        freed, kept = tidy.finished(folder)
+        total += freed
+        print(f"{folder.name}: kept, {kept}" if kept else f"{folder.name}: freed {freed / 1e6:.0f} MB")
+    print(f"Freed {total / 1e6:.0f} MB in all. Plans and transcripts stay; to change an edit, run ve cut and ve build again.")
+
+
+register("tidy", _tidy_args, _tidy_run)
+
+
 def _fetch_args(parser):
     parser.add_argument("url", help="a link to one video (YouTube, TikTok, Instagram and most video sites)")
     parser.add_argument("--out", help="folder to save into (default: the drop folder)")

@@ -278,6 +278,19 @@ def _stage(stage, clip, work, settings, info, plan, *, dry=False, out=None):
             out.unlink(missing_ok=True)
             raise
         print(out)
+        note = _tidy_after_render(work, settings)
+        if note:
+            print(note)
+
+
+def _tidy_after_render(work: Path, settings: dict) -> str | None:
+    """With the export safe, drop the files the next render rebuilds anyway (profile setting tidy)."""
+    from . import tidy
+
+    if not settings.get("tidy", True):
+        return None
+    freed = tidy.after_render(work)
+    return f"Freed {freed / 1e6:.0f} MB of render files. When the edit is final, ve tidy frees the rest." if freed else None
 
 
 def add_args(stage, parser):

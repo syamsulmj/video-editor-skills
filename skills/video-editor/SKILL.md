@@ -34,6 +34,7 @@ Write `plan.json` using the [plan guide](PLAN.md). Lead with the strongest usabl
 Run `ve cut CLIP --plan PLAN --work WORK` and inspect stills from the cut. Run `ve build --plan PLAN --work WORK`; inspect card and caption stills with `scripts/overlay.py` in `cardqa` and `qa` modes. Keep captions clear of the speaker and platform controls. Run `ve render CLIP --work WORK`. Verify the frame count, portrait size, audio and the final stills. Tell the user where the finished file is and briefly list the edit choices.
 
 Use `ve export-name CLIP` to preview the next export path. For revisions, rerun the stages the change affects. Preserve originals. If the user asks to discard an older export after the new version passes, use `ve trash PATH`.
+Each render already deletes its own large leftovers. When the user is happy with the result, run `ve tidy WORK` to free the rest of the work folder (the cut and animation frames, often hundreds of MB). It keeps the plan and transcript, so a later change needs only `ve cut` and `ve build` again. Run `ve tidy` with no folder to tidy every finished edit. A folder whose source clip is gone is kept, since its cut is then the only copy. `ve profile set tidy false` turns off the automatic cleanup.
 
 ## No camera? Make a promo
 
