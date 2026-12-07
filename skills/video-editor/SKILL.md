@@ -16,7 +16,8 @@ Run `ve doctor`. Summarize any fixes in one sentence, ask once before running a 
 When the user wants to explain or teach something on camera and has no script yet, follow the [script playbook](../../docs/script-playbook.md): ask for the facts, write `script.json` with two or three hooks and an explain cue on the lines that need one, run `ve script check`, and show the hooks, lines and length for approval. Never invent facts.
 Then offer the teleprompter and start it only if they say yes: `ve prompter script.json` (add `--lan` to read it on a phone on the same Wi-Fi, and say that anyone on the network can open it while it runs). Stop it with Ctrl+C when they are done.
 After they record, run `ve transcribe`, then `ve script match script.json --work WORK` to keep the best take of each line and write `plan.json`. Tell them about any line it could not find. Continue with cut, build and render below, using the [explainer guide](formats/explainer.md).
-If they talked freely instead, pick `explainer` when they are teaching or explaining, and write the `explain` cues yourself. The cues animate only with the browser renderer: if `ve build` says it isn't installed, offer `ve motion setup` (about 300 MB) before falling back to cards.
+If they talked freely instead, pick `explainer` when they are teaching or explaining, and write the `explain` cues yourself. When the video explains a product, site or app, ask the owner once whether to show the real product; if yes, take phone shots with `ve shoot URL --links` and show them with `image` cues (see the [explainer guide](formats/explainer.md)).
+The cues animate only with the browser renderer: if `ve build` says it isn't installed, offer `ve motion setup` (about 300 MB) before falling back to cards.
 
 ## Find the clip and select a format
 
