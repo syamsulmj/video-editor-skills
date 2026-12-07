@@ -26,3 +26,7 @@ Write `plan.json` using the [plan guide](PLAN.md). Lead with the strongest usabl
 Run `ve cut CLIP --plan PLAN --work WORK` and inspect stills from the cut. Run `ve build --plan PLAN --work WORK`; inspect card and caption stills with `scripts/overlay.py` in `cardqa` and `qa` modes. Keep captions clear of the speaker and platform controls. Run `ve render CLIP --work WORK`. Verify the frame count, portrait size, audio and the final stills. Tell the user where the finished file is and briefly list the edit choices.
 
 Use `ve export-name CLIP` to preview the next export path. For revisions, rerun the stages the change affects. Preserve originals. If the user asks to discard an older export after the new version passes, use `ve trash PATH`.
+
+## No camera? Make a promo
+
+If the user has no footage and wants a promo for a product, shop or app, follow the [promo playbook](../../docs/promo-playbook.md) and the [motion-promo guide](formats/motion-promo.md). Run `ve profile machine` first: on a lite profile, ask before running `ve motion setup`, and use `ve voiceover script` and a phone recording instead of an AI voice (see the [recording guide](../../docs/recording-guide.md)). Render with `ve motion render`.
