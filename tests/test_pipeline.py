@@ -51,6 +51,34 @@ class PipelineTests(unittest.TestCase):
         self.profile["music"] = "my music.wav"
         self.assertIn("music_bed", self.names(self.commands("render")))
 
+    def build_explainer(self, cards="auto", plan_cards=None):
+        example = SKILL / "examples" / "explainer"
+        work = Path(self.work)
+        (work / "words_cut.json").write_text((example / "transcript_words.json").read_text(encoding="utf-8"), encoding="utf-8")
+        plan = json.loads((example / "plan.json").read_text(encoding="utf-8"))
+        if plan_cards is not None:
+            plan["cards"] = plan_cards
+        settings = {**self.profile, "language": "en", "cards": cards}
+        with patch.object(pipeline, "run"), contextlib.redirect_stderr(io.StringIO()):
+            pipeline._stage("build", self.clip, work, settings, self.info, plan)
+        return [scene["type"] for scene in json.loads((work / "scenes.json").read_text(encoding="utf-8"))["scenes"]], \
+            json.loads((work / "scenes.json").read_text(encoding="utf-8"))["scenes"]
+
+    def test_build_turns_explain_cues_into_cards(self):
+        types, scenes = self.build_explainer()
+        self.assertEqual(types, ["pill", "checklist"])
+        self.assertEqual(scenes[0]["text"], "0")
+        self.assertEqual(len(scenes[1]["rows"]), 2)
+
+    def test_build_keeps_glass_cards_with_cues(self):
+        self.build_explainer(plan_cards="glass")
+        scenes = json.loads((Path(self.work) / "scenes.json").read_text(encoding="utf-8"))
+        self.assertEqual(scenes["cards"], "glass")
+        self.assertEqual([scene["type"] for scene in scenes["scenes"]], ["pill", "checklist"])
+
+    def test_build_without_cards_shows_no_cues(self):
+        self.assertEqual(self.build_explainer(cards="none")[0], [])
+
     def test_dry_run_prints_without_executing(self):
         with patch.object(pipeline.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as out:
             pipeline.run(self.commands("transcribe"), {}, dry_run=True)

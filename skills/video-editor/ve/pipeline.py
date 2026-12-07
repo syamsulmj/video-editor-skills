@@ -184,9 +184,17 @@ def _stage(stage, clip, work, settings, info, plan, *, dry=False, out=None):
             captions["fix"] = {**language["glossary"], **load_user_glossary(), **captions.get("fix", {})}
             _write_json(work / "chunks.json", build_chunks(words, captions, language))
             cards = [] if settings["cards"] == "none" else plan.get("cards", [])
+            glass = cards == "glass"
+            if settings["cards"] != "none" and plan.get("explain"):
+                # Until the HTML animation layer exists, every explain cue renders as its nearest card.
+                from .explain import to_cards
+                cue_cards, warnings = to_cards(plan["explain"])
+                cards = ([] if glass else list(cards)) + cue_cards
+                for warning in warnings:
+                    print(warning, file=sys.stderr)
             hook = plan.get("hook") if settings["hook"] != "never" else None
             scenes = build_scenes(cards, hook, words)
-            if settings["cards"] == "glass":
+            if settings["cards"] == "glass" or glass:
                 scenes["cards"] = "glass"
             _write_json(work / "scenes.json", scenes)
             platform = load_platform(plan.get("platform", settings["platform"]))
