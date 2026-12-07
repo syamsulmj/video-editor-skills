@@ -321,3 +321,35 @@ def _script_run(args):
 
 
 register("script", _script_args, _script_run)
+
+
+def _prompter_args(parser):
+    parser.add_argument("script", help="a script.json")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--lan", action="store_true", help="also open it to phones on the same Wi-Fi")
+
+
+def _prompter_run(args):
+    from pathlib import Path
+    from . import prompter, script
+
+    path = Path(args.script).expanduser()
+    script.load_script(path)  # refuse a broken script before opening anything
+    server = prompter.make_server(path, lan=args.lan, port=args.port)
+    port = server.server_address[1]
+    print(f"Teleprompter: http://127.0.0.1:{port}")
+    if args.lan:
+        address = prompter.lan_address()
+        if address:
+            print(f"On your phone (same Wi-Fi): http://{address}:{port}")
+        print("Anyone on this network can open the script while this runs.")
+    print("Press Ctrl+C to stop.", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+register("prompter", _prompter_args, _prompter_run)

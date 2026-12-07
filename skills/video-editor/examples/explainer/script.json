@@ -1,0 +1,13 @@
+{
+  "version": 1, "format": "explainer", "language": "en", "platform": "tiktok",
+  "hooks": {"a": "Why does your laptop sound like a jet engine?",
+            "b": "Forty-seven repairs last month had the same cause."},
+  "hook": "a",
+  "lines": [
+    {"say": "We cut overheating returns from forty-seven to zero.",
+     "explain": {"type": "counter", "at": "forty-seven", "from": 47, "to": 0}},
+    {"say": "Two fixes. Clean the fan, then replace the thermal paste.",
+     "explain": {"type": "list", "at": "two fixes", "title": "The fix",
+                 "items": [{"text": "Airflow", "at": "clean the fan"}, {"text": "Cooling", "at": "thermal paste"}]}}
+  ]
+}
