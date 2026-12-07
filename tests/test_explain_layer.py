@@ -107,6 +107,18 @@ class CaptionEditTests(unittest.TestCase):
                                   chunks, words)
         self.assertEqual((edited["hide"], edited["ys"]), ([[1.0, 1.9]], {}))
 
+    def test_cutaway_moves_subtitles_below_the_content(self):
+        words = heard("one two three four")
+        chunks = {"chunks": [[0, 1], [2, 3]], "ys": {"0": 660, "1": 700}}
+        edited = xl.caption_edits([{"type": "flow", "layout": "cutaway", "t0": 1.0, "t1": 1.9}], chunks, words)
+        self.assertEqual(edited["ys"], {"0": 660, "1": xl.CUTAWAY_CAPTION_Y})
+        self.assertEqual(xl.CUTAWAY_CAPTION_Y, 1480)
+
+    def test_phone_caption_is_light_on_the_dark_cutaway(self):
+        from ve.paths import skill_dir
+        css = (skill_dir() / "motion" / "explain.css").read_text(encoding="utf-8")
+        self.assertIn(".xcut~.xc .xcap{color:#fff}", css)
+
 
 class FrameRangeTests(unittest.TestCase):
     def test_merged_and_clamped(self):

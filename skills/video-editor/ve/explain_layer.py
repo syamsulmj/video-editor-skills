@@ -26,6 +26,7 @@ CHIN_MARGIN = 200
 LOWEST = 1410         # lowest overlay centre: TikTok's own text starts near y 1560
 TOP = 330
 SPLIT_CAPTION_Y = 880  # subtitles at the bottom of the speaker's half
+CUTAWAY_CAPTION_Y = 1480  # cutaway content ends near y 1360; TikTok's own text starts near 1560
 SPLIT_CHIN_MAX = 814   # the chin must sit above the subtitle line (880 minus half a line and a margin)
 SPLIT_TRIM = 0.15      # a close face may lose this much of its top (forehead, hair) to fit
 NO_FACE_CROP = 300
@@ -111,6 +112,8 @@ def caption_edits(timed: list[dict], chunks: dict, words: list) -> dict:
         a, b = words[ids[0]][0], words[ids[-1]][1]
         if any(c["layout"] == "split" and not c.get("hide_captions") and a < c["t1"] and b > c["t0"] for c in timed):
             edited["ys"][str(k)] = SPLIT_CAPTION_Y
+        if any(c["layout"] == "cutaway" and a < c["t1"] and b > c["t0"] for c in timed):
+            edited["ys"][str(k)] = CUTAWAY_CAPTION_Y  # no face to dodge: keep clear of the content above
     return edited
 
 
