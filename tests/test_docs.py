@@ -11,6 +11,18 @@ class DocsTests(unittest.TestCase):
         for term in ("install this skill for me", "Install.command", "Install.bat", "ve doctor"):
             self.assertIn(term, readme)
 
+    def test_install_guide_has_four_steps_and_chat_app_warning(self):
+        text = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
+        for term in ("## Step 1", "## Step 2", "## Step 3", "## Step 4", "profile machine", "cannot install software",
+                     "ve doctor", "ve motion stills", "no sudo", "VE_MOTION"):
+            self.assertIn(term.casefold(), text.casefold())
+
+    def test_skill_links_the_playbook_and_guides(self):
+        text = (ROOT / "skills/video-editor/SKILL.md").read_text(encoding="utf-8")
+        for link in ("docs/promo-playbook.md", "docs/recording-guide.md", "formats/motion-promo.md"):
+            self.assertIn(link, text)
+            self.assertTrue((ROOT / "skills/video-editor" / link.replace("docs/", "../../docs/")).resolve().exists() or (ROOT / link).exists())
+
     def test_agents_md_points_to_skill(self):
         for name in ("AGENTS.md", "CLAUDE.md"):
             document = (ROOT / name).read_text(encoding="utf-8")

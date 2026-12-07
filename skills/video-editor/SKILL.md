@@ -1,6 +1,6 @@
 ---
 name: video-editor
-description: Edit a local video into a vertical social clip. Use when asked to edit my video, make a reel/tiktok/short, caption this, cut the filler, or run /video-editor.
+description: Edit a local video into a vertical social clip. Use when asked to edit my video, make a reel/tiktok/short, caption this, cut the filler, make a promo with no camera, record a voiceover, or run /video-editor.
 ---
 
 # Video editor
