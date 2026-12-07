@@ -1,0 +1,40 @@
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:540px;height:960px;overflow:hidden;background:#000}
+body{font-family:var(--body),Inter,system-ui,sans-serif;position:relative;color:#fff}
+#stage,#caps,.sc,.bg{position:absolute;inset:0}
+.sc{display:none;overflow:hidden}
+.theme-dark{--phone:#0d1017;background:radial-gradient(circle at 72% 8%,var(--d-bg2) 0,var(--d-bg) 70%);color:var(--d-fg);--fg:var(--d-fg);--muted:var(--d-muted);--card:var(--d-card)}
+.theme-light{--phone:#fff;background:radial-gradient(circle at 30% 10%,var(--l-bg2) 0,var(--l-bg) 75%);color:var(--l-fg);--fg:var(--l-fg);--muted:var(--l-muted);--card:var(--l-card)}
+[data-in]{position:absolute;opacity:0;will-change:transform}
+.photo{position:absolute;inset:-6%;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,#0008,#0003 40%,#000a)}
+.display{font:800 56px/1.05 var(--display),Inter,sans-serif;text-align:center;left:24px;right:24px}
+.display b{color:var(--accent)}
+.sub{font:600 26px/1.25 var(--body),Inter,sans-serif;color:var(--muted);text-align:center;left:30px;right:30px}
+.banner{left:20px;right:20px;height:72px;background:var(--card);border:1px solid #ffffff22;border-radius:16px;display:flex;align-items:center;gap:12px;padding:0 14px;box-shadow:0 10px 24px -10px #0009}
+.banner i{width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:800 22px/46px var(--body),sans-serif;text-align:center;font-style:normal;flex:none}
+.banner div{font-size:22px;line-height:1.15;font-weight:600;white-space:nowrap;overflow:hidden}.banner b{display:block;font-size:21px}
+.badge{background:var(--warn);color:#fff;font:800 40px var(--mono),monospace;padding:6px 22px;border-radius:99px;display:inline-block;min-width:120px;text-align:center}
+.bubble{padding:12px 16px;border-radius:18px;font-size:22px;line-height:1.28;font-weight:600;max-width:300px}
+.bubble.them{background:var(--card);color:var(--fg);border-bottom-left-radius:4px}
+.bubble.us{background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.phone{left:90px;width:360px;height:500px;border-radius:44px;background:var(--phone);border:6px solid #1c1f2b;box-shadow:0 40px 80px -30px #0008;overflow:hidden;perspective:900px}
+.phone .chat{position:absolute;left:14px;right:14px;top:60px;display:flex;flex-direction:column;gap:14px}
+.phone .chat .bubble{position:relative;opacity:0}
+.phone .chat .bubble.us{align-self:flex-end}
+.tilt{transform-style:preserve-3d}
+.pill{background:var(--accent);color:var(--accent-ink);font:800 32px var(--display),Inter,sans-serif;padding:16px 38px;border-radius:99px;white-space:nowrap;display:inline-block}
+.card{left:36px;right:36px;height:150px;border-radius:26px;padding:22px 26px;background:linear-gradient(135deg,#ffffff30,#ffffff08),var(--card);border:1px solid #ffffff33;box-shadow:0 24px 44px -22px #0007,inset 0 1px 0 #ffffff55}
+.card b{display:block;font:800 32px var(--display),Inter,sans-serif;margin-bottom:6px;color:var(--fg)}
+.card span{font:600 22px/1.25 var(--body),Inter,sans-serif;color:var(--muted)}
+.card .ic{float:right;font-size:44px}
+.mark{left:0;right:0;text-align:center;font:800 70px var(--display),Inter,sans-serif}
+.mark span{color:var(--accent)}
+.logo{left:0;right:0;display:flex;justify-content:center}.logo img,.logo svg{width:var(--logo-w,220px);height:auto}
+.urlpill{left:50%;border:3px solid var(--accent);color:var(--fg);font:700 28px var(--mono),monospace;padding:12px 28px;border-radius:99px;white-space:nowrap;background:#ffffff14;display:inline-block}
+.row{left:0;right:0;text-align:center}
+#caps .cg{position:absolute;left:14px;right:14px;text-align:center;font:800 50px/1.1 var(--display),Inter,sans-serif;color:#fff;text-shadow:0 3px 16px #000c,0 0 4px #000c;display:none}
+#caps .w{display:inline-block;white-space:nowrap;margin:0 .08em}
+#caps .w.h{color:var(--cap-hl)}
+#caps .cg.lt{color:var(--l-fg);text-shadow:0 2px 14px #ffffffcc,0 0 3px #fff}
+#flash{position:absolute;inset:0;opacity:0;pointer-events:none;background:#fff}

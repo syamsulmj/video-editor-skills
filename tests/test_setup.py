@@ -29,6 +29,12 @@ class SetupTests(unittest.TestCase):
         for word in ("VE_NO_ROOT", "johnvansickle.com", "md5sum", "--without-pip", "get-pip.py", "pip install --quiet cmake"):
             self.assertIn(word, script.replace('-m pip install', 'pip install'))
 
+    def test_setup_scripts_install_browser_renderer_by_profile(self):
+        for name in ("setup.sh", "setup.ps1"):
+            script = (ROOT / name).read_text(encoding="utf-8")
+            for word in ("VE_MOTION", "motion", "setup", "profile", "machine", "full"):
+                self.assertIn(word, script, name)
+
     def test_setup_ps1_has_same_steps(self):
         script = (ROOT / "setup.ps1").read_text(encoding="utf-8")
         for word in ("winget", "models", "fetch", ".agents\\skills", "VE_DRY_RUN", "doctor"):

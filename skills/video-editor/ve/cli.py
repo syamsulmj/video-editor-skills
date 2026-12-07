@@ -235,3 +235,16 @@ def _update_run(args):
 register("models", _models_args, _models_run)
 register("install-local", _install_args, _install_run)
 register("update", lambda parser: None, _update_run)
+
+
+def _motion_args(parser):
+    from .motion_cli import add_args
+    add_args(parser)
+
+
+def _motion_run(args):
+    from .motion_cli import run
+    return run(args)
+
+
+register("motion", _motion_args, _motion_run)

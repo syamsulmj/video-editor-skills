@@ -1,0 +1,6 @@
+<div class="row" data-in="fade" data-at="0" data-dur="0.2" style="top:84px;font:600 92px var(--mono),monospace">{{clock}}</div>
+{{#each messages}}
+<div class="banner" data-in="drop" data-at="{{@t}}" data-sfx="{{sfx}}" data-shake="5" style="top:{{@y}}px"><i>{{initial}}</i><div><b>{{from}}</b>{{text}}</div></div>
+{{/each}}
+<div class="row" data-in="pop" data-count="{{count}}" data-dur="1.2" data-at="{{badge_at}}" data-sfx="buzz" style="top:{{badge_y}}px"><span class="badge"><span class="num">0</span></span></div>
+<div class="display" data-in="rise" data-at="{{title_at}}" data-sfx="whoosh" style="top:590px;font-size:40px">{{{title}}}</div>

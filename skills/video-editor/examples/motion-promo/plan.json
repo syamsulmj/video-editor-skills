@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "format": "motion-promo",
+  "language": "en",
+  "brand": "brand.json",
+  "music": "synth",
+  "scenes": [
+    {"type": "hook", "variant": "flood", "dur": 4.0, "clock": "11:42", "count": 47,
+     "messages": [
+       {"from": "Aina", "text": "Is it still available?"},
+       {"from": "Daniel", "text": "How much for two?"},
+       {"from": "Mei", "text": "Paid already, thanks!"},
+       {"from": "Raj", "text": "Open on Sunday?"}],
+     "title": "Still **answering** at midnight?", "say": "Still *answering* messages at midnight?"},
+    {"type": "problem", "dur": 3.5, "lines": ["Same question.", "Every single day."],
+     "title": "No time to **breathe**", "say": "Same questions, every single *day*."},
+    {"type": "reveal", "dur": 3.0, "title": "Meet your **helper**", "say": "Meet *Kedai Demo*."},
+    {"type": "feature", "variant": "phone", "dur": 4.5, "title": "Answers **day and night**",
+     "chat": [{"from": "them", "text": "Open on Sunday?"}, {"from": "us", "text": "Yes, 10am to 6pm."}],
+     "say": "It replies while you *sleep*."},
+    {"type": "feature", "variant": "cards", "dur": 4.0, "title": "Three things **handled**",
+     "cards": [{"icon": "💬", "name": "Questions", "text": "Answered from your own notes"},
+               {"icon": "📅", "name": "Bookings", "text": "Only free times offered"},
+               {"icon": "✅", "name": "Hand-off", "text": "Asks you when unsure"}],
+     "say": "Questions, bookings, and a *hand-off* when unsure."},
+    {"type": "relief", "dur": 3.0, "title": "Finally, a **break**", "sub": "Go enjoy your evening.",
+     "say": "Finally, a *break*."},
+    {"type": "endcard", "dur": 4.0, "cta": "Try it free", "say": "Try *Kedai Demo* free."}
+  ],
+  "hooks": {
+    "a": {"type": "hook", "variant": "question", "dur": 4.0, "title": "Tired of **replying** all night?",
+          "sub": "There is a better way.", "say": "Tired of *replying* all night?"},
+    "b": {"type": "hook", "variant": "question", "dur": 4.0, "title": "**47** unread. Again.",
+          "say": "*Forty-seven* unread. Again."}
+  }
+}

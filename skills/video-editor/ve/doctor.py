@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import machine, profile
+from . import machine, motion, profile
 from .models import MODELS, choose_model, model_file
 from .paths import cache_dir, face_model_path, find_tool, fonts_dir, skill_dir, venv_python
 
@@ -111,6 +111,13 @@ def run_checks(runner=subprocess.run, which=shutil.which) -> list[Check]:
     check("Test render", render)
     info = machine.settings()
     results.append(Check("Machine profile", True, machine.summary(info)))
+    missing = motion.renderer_status()
+    if not missing:
+        results.append(Check("Browser renderer", True, "ready for promos without a camera"))
+    elif info["profile"] == "full":
+        results.append(Check("Browser renderer", False, missing, "Run ve motion setup."))
+    else:
+        results.append(Check("Browser renderer", True, f"optional, not installed ({missing[:-1]}). Run ve motion setup if you want promos without a camera."))
     return results
 
 

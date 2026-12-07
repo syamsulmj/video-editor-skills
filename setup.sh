@@ -15,6 +15,7 @@ if [ "${VE_DRY_RUN:-0}" = 1 ]; then
   printf 'DRY: install whisper-cli\nDRY: create venv at %s\n' "$VENV"
   printf 'DRY: install Pillow, CairoSVG, NumPy, OpenCV and send2trash\n'
   printf 'DRY: check this machine (ve profile machine): full or lite\n'
+  printf 'DRY: browser renderer (ve motion setup): installed on full, offered on lite, VE_MOTION=1 or 0 to force\n'
   printf 'DRY: download fonts and YuNet\nDRY: ve models fetch (profile model)\n'
   printf 'DRY: link .claude/skills/video-editor and .agents/skills/video-editor\n'
   printf 'DRY: create drop folder and run ve doctor\n'
@@ -148,7 +149,24 @@ if ! command -v whisper-cli >/dev/null; then
 fi
 "$VENV/bin/python" -m pip install --quiet pillow cairosvg numpy opencv-python-headless send2trash
 "$VENV/bin/python" "$SKILL/scripts/setup_assets.py"
-"$VENV/bin/python" "$SKILL/ve.py" profile machine --save
+MACHINE=$("$VENV/bin/python" "$SKILL/ve.py" profile machine --save)
+echo "$MACHINE"
+# Optional: the browser renderer for promos without a camera. Automatic on the full profile, offered on lite.
+WANT="${VE_MOTION:-auto}"
+if [ "$WANT" = auto ]; then
+  case "$MACHINE" in
+    full*) WANT=1 ;;
+    *) if [ -t 0 ]; then
+         read -r -p "Add the browser renderer for promos without a camera (about 300 MB)? [y/N] " ANSWER
+         case "$ANSWER" in [yY]*) WANT=1 ;; *) WANT=0 ;; esac
+       else
+         WANT=0; echo "Skipping the browser renderer. Add it later with: ve motion setup"
+       fi ;;
+  esac
+fi
+if [ "$WANT" = 1 ]; then
+  "$VENV/bin/python" "$SKILL/ve.py" motion setup || echo "The browser renderer could not be installed. Promos without a camera need Node.js 18+; edits from footage still work."
+fi
 "$VENV/bin/python" "$SKILL/ve.py" models fetch
 "$VENV/bin/python" "$SKILL/ve.py" install-local --root "$SK"
 "$VENV/bin/python" "$SKILL/ve.py" doctor

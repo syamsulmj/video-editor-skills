@@ -8,6 +8,7 @@ if ($env:VE_DRY_RUN -eq '1') {
     Write-Output 'DRY: install official whisper-cli and create venv'
     Write-Output 'DRY: install Pillow, resvg, NumPy, OpenCV and send2trash'
     Write-Output 'DRY: check this machine (ve profile machine): full or lite'
+    Write-Output 'DRY: browser renderer (ve motion setup): installed on full, offered on lite, VE_MOTION=1 or 0 to force'
     Write-Output 'DRY: download fonts and YuNet, then ve models fetch (profile model)'
     Write-Output 'DRY: copy to .claude\skills\video-editor and .agents\skills\video-editor'
     Write-Output 'DRY: create drop folder and run ve doctor'
@@ -121,7 +122,21 @@ if (-not (Test-Path $Py)) { Invoke-Checked $Python @('-m', 'venv', $Venv) }
 Invoke-Checked $Py @('-m', 'pip', 'install', '--quiet', '--only-binary=:all:', 'pillow', 'resvg-py>=0.3,<1', 'numpy', 'opencv-python-headless', 'send2trash')
 Invoke-Checked $Py @((Join-Path $Skill 'scripts\setup_assets.py'))
 $Entry = Join-Path $Skill 've.py'
-Invoke-Checked $Py @($Entry, 'profile', 'machine', '--save')
+$Machine = (& $Py $Entry profile machine --save | Out-String).Trim()
+Write-Host $Machine
+# Optional browser renderer for promos without a camera: automatic on full, offered on lite.
+$Want = if ($env:VE_MOTION) { $env:VE_MOTION } else { 'auto' }
+if ($Want -eq 'auto') {
+    if ($Machine -like 'full*') { $Want = '1' }
+    elseif (-not [Console]::IsInputRedirected) {
+        $Answer = Read-Host 'Add the browser renderer for promos without a camera (about 300 MB)? [y/N]'
+        $Want = if ($Answer -match '^[yY]') { '1' } else { '0' }
+    } else { $Want = '0'; Write-Host 'Skipping the browser renderer. Add it later with: ve motion setup' }
+}
+if ($Want -eq '1') {
+    & $Py $Entry motion setup
+    if ($LASTEXITCODE -ne 0) { Write-Host 'The browser renderer could not be installed. Promos without a camera need Node.js 18+; edits from footage still work.' }
+}
 Invoke-Checked $Py @($Entry, 'models', 'fetch')
 Invoke-Checked $Py @($Entry, 'install-local', '--root', $PSScriptRoot)
 Invoke-Checked $Py @($Entry, 'doctor')

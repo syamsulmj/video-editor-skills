@@ -21,6 +21,7 @@ class DoctorTests(unittest.TestCase):
         self.enterContext(patch.object(doctor, "model_file", return_value=self.touch("whisper.bin", 300_000_000)))
         self.enterContext(patch.object(doctor, "face_model_path", return_value=self.touch("yunet.onnx")))
         self.enterContext(patch.object(doctor, "inbox_path", return_value=self.root))
+        self.enterContext(patch.object(doctor.motion, "renderer_status", return_value=""))
         self.enterContext(patch.object(doctor, "fonts_dir", return_value=self.root))
         for font in ("NunitoSans.ttf", "NunitoSans-Italic.ttf", "InstrumentSerif-Italic.ttf", "NotoColorEmoji.ttf"):
             self.touch(font)
@@ -72,3 +73,11 @@ class DoctorTests(unittest.TestCase):
             doctor, "run_checks", return_value=[doctor.Check("ffmpeg", False, "missing", "setup")]
         ):
             self.assertEqual(main(["doctor"]), 1)
+
+
+    def test_browser_renderer_is_required_on_full_and_optional_on_lite(self):
+        for profile_name, ok in (("full", False), ("lite", True)):
+            with self.subTest(profile_name), patch.object(doctor.motion, "renderer_status", return_value="Node.js is missing."), \
+                    patch.object(doctor.machine, "settings", return_value={"profile": profile_name, "facts": doctor.machine.detect(False), "reasons": []}):
+                checks = {c.name: c for c in doctor.run_checks(self.runner, self.which)}
+                self.assertEqual(checks["Browser renderer"].ok, ok)

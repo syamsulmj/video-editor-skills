@@ -1,0 +1,6 @@
+<div class="display" data-in="rise" data-at="0.1" data-sfx="whoosh" style="top:60px;font-size:44px">{{{title}}}</div>
+<div class="phone tilt" data-in="slide-r" data-at="0.15" data-rot="-3" style="top:150px">
+{{#each chat}}
+<div class="chat" style="top:{{@y}}px"><div class="bubble {{who}}" data-in="pop" data-at="{{@t}}" data-sfx="pop" style="opacity:0">{{text}}</div></div>
+{{/each}}
+</div>

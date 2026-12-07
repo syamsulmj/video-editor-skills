@@ -1,0 +1,11 @@
+{
+  "name": "motion-promo",
+  "summary": "A promo made without a camera: animated scenes, captions and sound",
+  "pipeline": "ve motion",
+  "scenes": ["hook", "problem", "reveal", "feature", "relief", "endcard"],
+  "caption_style": "word-by-word",
+  "pacing": "a new beat every 1 to 2 seconds",
+  "theme": "dark first half, bright second half",
+  "sfx": true,
+  "music": "synth"
+}
