@@ -1,5 +1,6 @@
 // Usage: node render.mjs frames <page.html> <outdir> <from> <to> <fps>
 //        node render.mjs stills <page.html> <outdir> <t1,t2,...>
+//        node render.mjs alpha <page.html> <outdir> <a-z,a-z,...> <fps>   (transparent PNG frames, only in those ranges)
 // Draws one frame per setT(t) call, so output is identical on every run and any machine.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -26,6 +27,14 @@ if (mode === 'stills') {
   for (const t of a.split(',').map(Number)) {
     await tab.evaluate(t => setT(t), t);
     await tab.screenshot({ path: path.join(out, `t${String(t).replace('.', '_')}.png`) });
+  }
+} else if (mode === 'alpha') {
+  for (const range of a.split(',')) {
+    const [first, last] = range.split('-').map(Number);
+    for (let i = first; i < last; i++) {
+      await tab.evaluate(t => setT(t), i / Number(b));
+      await tab.screenshot({ path: path.join(out, `${String(i).padStart(5, '0')}.png`), omitBackground: true });
+    }
   }
 } else {
   for (let i = Number(a); i < Number(b); i++) {

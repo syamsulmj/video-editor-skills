@@ -85,7 +85,7 @@ function animate(it, local) {
   const t = local - it.at, e = it.e;
   if (t < 0) { e.style.opacity = 0; return; }
   const k = cl(t / it.dur);
-  let o = 1, tx = 0, ty = 0, sc = 1, ry = 0;
+  let o = 1, tx = 0, ty = 0, sc = 1, ry = 0, sx = 1;
   switch (it.kind) {
     case 'pop': sc = lerp(0.5, 1, back(k, 2.4)); o = cl(t / 0.08); break;
     case 'rise': ty = lerp(40, 0, easeOut(k)); o = cl(t / 0.12); break;
@@ -98,6 +98,9 @@ function animate(it, local) {
     case 'zoom': sc = lerp(1.5, 1, easeOut(k)); o = cl(t / 0.12); break;
     case 'ring': sc = lerp(0.3, 4.3, easeOut(k)); o = 1 - k; break;
     case 'fade': o = k; break;
+    case 'panel': ty = lerp(480, 0, easeOut(k)); break;      // explain split: the bottom half slides up
+    case 'cover': sc = lerp(1.04, 1, easeOut(k)); o = k; break;   // explain cutaway: fills the frame
+    case 'grow': sx = easeOut(k); break;                      // a line drawn left to right
     case 'type': e.textContent = it.text.slice(0, Math.ceil(it.text.length * k)); break;
     default: break;   // cut and count: shown at once
   }
@@ -107,11 +110,14 @@ function animate(it, local) {
   }
   if (e.dataset.float) ty += Math.sin(local * 2.2 + num(e.dataset.float)) * 5;
   if (it.out !== null && local > it.out) {
-    const x = cl((local - it.out) / 0.2);
-    o *= 1 - easeIn(x); sc *= lerp(1, 0.9, easeIn(x)); ty -= 14 * easeIn(x);
+    if (it.kind === 'panel') ty += 480 * easeIn(cl((local - it.out) / 0.3));   // slides back down
+    else {
+      const x = cl((local - it.out) / 0.2);
+      o *= 1 - easeIn(x); sc *= lerp(1, 0.9, easeIn(x)); ty -= 14 * easeIn(x);
+    }
   }
   e.style.opacity = o;
-  e.style.transform = `translate(${tx}px,${ty}px) rotate(${it.rot}deg) rotateY(${ry}deg) scale(${sc})`;
+  e.style.transform = `translate(${tx}px,${ty}px) rotate(${it.rot}deg) rotateY(${ry}deg) scale(${sc})` + (sx === 1 ? '' : ` scaleX(${sx})`);
 }
 
 // ---- notification stack: newer banners push older ones down, so they never overlap ----------------

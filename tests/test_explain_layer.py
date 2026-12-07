@@ -115,5 +115,73 @@ class SplitFilterTests(unittest.TestCase):
                       "1-pow(1-clip((3.0-t)/0.3,0,1),2)))':enable='between(t,1.0,3.0)':eval=frame[sp1]", lines[2])
 
 
+def placed(kind, layout="overlay", **fields):
+    cue = {"type": kind, "at": "x", "layout": layout, "t0": 2.0, "t1": 4.0, "y": 1200, "crop_y": 300, **fields}
+    return cue
+
+
+class PageTests(unittest.TestCase):
+    def page(self, cues, base="."):
+        return xl.build_page(cues, "#ff6a3d", Path(base))
+
+    def test_every_type_renders_in_a_timed_section(self):
+        cues = [placed("keyword", text="Zero"),
+                placed("stat", value="3x", label="faster"),
+                placed("counter", **{"from": 47, "to": 0, "unit": " left"}),
+                placed("list", "split", title="Fixes", items=[{"text": "Fans", "t": 2.0}, {"text": "Paste", "t": 2.6}]),
+                placed("flow", "split", steps=[{"text": "Open", "t": 2.0}, {"text": "Shut", "t": 2.5}]),
+                placed("compare", "cutaway", before="RM 90", after="RM 60"),
+                placed("icons", "split", items=[{"icon": "📦", "label": "Stock", "t": 2.0}])]
+        page = self.page(cues)
+        self.assertEqual(page.count('<section class="sc" data-tr="none" data-t0="2.0" data-t1="4.0">'), 7)
+        for text in ("Zero", "3x", "faster", "Fixes", "Paste", "Shut", "RM 60", "📦"):
+            self.assertIn(text, page)
+        self.assertIn('data-count="0" data-from="47" data-dec="0" data-suffix=" left"', page)
+        self.assertIn('class="xsplit" data-in="panel"', page)
+        self.assertIn('class="xcut" data-in="cover"', page)
+        self.assertIn('class="xc" style="top:600.0px"', page)   # overlay at y 1200 of 1920
+        self.assertIn("--accent:#ff6a3d", page)
+        self.assertIn("setT", page)
+
+    def test_item_times_are_relative_to_the_cue(self):
+        page = self.page([placed("list", "split", items=[{"text": "Fans", "t": 2.0}, {"text": "Paste", "t": 2.6}])])
+        self.assertIn('data-at="0.15"', page)   # the split panel lands first
+        self.assertIn('data-at="0.75"', page)  # 0.6 s after the cue starts, plus the lead
+
+    def test_image_resolves_and_checks_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "shot.png").write_bytes(b"png")
+            page = self.page([placed("image", src="shot.png", caption="Before")], d)
+            self.assertIn((Path(d) / "shot.png").resolve().as_uri(), page)
+            with self.assertRaisesRegex(PlanError, "explain 1: image not found: .*gone.png"):
+                self.page([placed("image", src="gone.png")], d)
+
+
+@unittest.skipUnless(os.environ.get("VE_RUN_RENDER_TESTS") == "1", "enable render tests under the shared lock")
+class AlphaRenderTests(unittest.TestCase):
+    def test_keyword_frame_is_transparent_around_the_card(self):
+        from PIL import Image
+        from ve import motion
+        if motion.renderer_status():
+            self.skipTest("needs Node.js and the browser renderer (ve motion setup)")
+        with tempfile.TemporaryDirectory() as d:
+            page = Path(d) / "explain.html"
+            page.write_text(xl.build_page([placed("keyword", text="Zero", t0=0.0, t1=1.5)], "#ff6a3d", Path(d)),
+                            encoding="utf-8")
+            xl.render_frames(page, Path(d), [(14, 16)], 30, 40)
+            frame = Image.open(Path(d) / "00015.png")
+            self.assertEqual(frame.size, (1080, 1920))
+            self.assertEqual(frame.getpixel((10, 10))[3], 0)
+            self.assertEqual(frame.getpixel((540, 1200))[3], 255)
+
+
+class RenderFramesTests(unittest.TestCase):
+    def test_ranges_split_into_chunks(self):
+        calls = []
+        xl.render_frames(Path("p.html"), Path("out"), [(0, 50), (100, 120)], 30, 40, run=calls.append)
+        self.assertEqual([c[-2] for c in calls], ["0-40", "40-50,100-120"])
+        self.assertEqual(calls[0][:2], ["alpha", Path("p.html")])
+
+
 if __name__ == "__main__":
     unittest.main()
