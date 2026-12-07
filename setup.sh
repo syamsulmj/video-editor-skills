@@ -14,6 +14,7 @@ if [ "${VE_DRY_RUN:-0}" = 1 ]; then
   printf 'DRY: install ffmpeg and Python 3.11+ for %s (without root: static ffmpeg and a pip-bootstrapped venv in the cache)\n' "$OS"
   printf 'DRY: install whisper-cli\nDRY: create venv at %s\n' "$VENV"
   printf 'DRY: install Pillow, CairoSVG, NumPy, OpenCV and send2trash\n'
+  printf 'DRY: check this machine (ve profile machine): full or lite\n'
   printf 'DRY: download fonts and YuNet\nDRY: ve models fetch (profile model)\n'
   printf 'DRY: link .claude/skills/video-editor and .agents/skills/video-editor\n'
   printf 'DRY: create drop folder and run ve doctor\n'
@@ -147,6 +148,7 @@ if ! command -v whisper-cli >/dev/null; then
 fi
 "$VENV/bin/python" -m pip install --quiet pillow cairosvg numpy opencv-python-headless send2trash
 "$VENV/bin/python" "$SKILL/scripts/setup_assets.py"
+"$VENV/bin/python" "$SKILL/ve.py" profile machine --save
 "$VENV/bin/python" "$SKILL/ve.py" models fetch
 "$VENV/bin/python" "$SKILL/ve.py" install-local --root "$SK"
 "$VENV/bin/python" "$SKILL/ve.py" doctor

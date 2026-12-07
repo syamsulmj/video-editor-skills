@@ -55,6 +55,16 @@ def split(r, th, mingap):
     return segs
 
 
+def whisper_threads():
+    """Fewer threads on the lite profile; 0 leaves whisper's own default."""
+    try:
+        from ve import machine
+        info = machine.settings()
+        return info["whisper_threads"] if info["profile"] == "lite" else 0
+    except Exception:
+        return 0
+
+
 def workers():
     # Each whisper-cli loads the ~3.5 GB model; three at once gets OOM-killed on 8 GB Linux/Windows PCs.
     try:
@@ -71,6 +81,9 @@ def workers():
 
 def transcribe(model, wav, offset, lang="auto", prompt=""):
     command = [find_tool("whisper-cli"), "-m", model, "-f", wav, "-np", "-l", lang]
+    threads = whisper_threads()
+    if threads:
+        command += ["-t", str(threads)]
     if prompt:
         command += ["--prompt", prompt]
     command += ["-ml", "1", "-sow", "-oj", "-of", wav[:-4]]

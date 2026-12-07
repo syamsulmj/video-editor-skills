@@ -7,6 +7,7 @@ if ($env:VE_DRY_RUN -eq '1') {
     Write-Output 'DRY: install ffmpeg, ffprobe and Python 3.11+ via winget'
     Write-Output 'DRY: install official whisper-cli and create venv'
     Write-Output 'DRY: install Pillow, resvg, NumPy, OpenCV and send2trash'
+    Write-Output 'DRY: check this machine (ve profile machine): full or lite'
     Write-Output 'DRY: download fonts and YuNet, then ve models fetch (profile model)'
     Write-Output 'DRY: copy to .claude\skills\video-editor and .agents\skills\video-editor'
     Write-Output 'DRY: create drop folder and run ve doctor'
@@ -120,6 +121,7 @@ if (-not (Test-Path $Py)) { Invoke-Checked $Python @('-m', 'venv', $Venv) }
 Invoke-Checked $Py @('-m', 'pip', 'install', '--quiet', '--only-binary=:all:', 'pillow', 'resvg-py>=0.3,<1', 'numpy', 'opencv-python-headless', 'send2trash')
 Invoke-Checked $Py @((Join-Path $Skill 'scripts\setup_assets.py'))
 $Entry = Join-Path $Skill 've.py'
+Invoke-Checked $Py @($Entry, 'profile', 'machine', '--save')
 Invoke-Checked $Py @($Entry, 'models', 'fetch')
 Invoke-Checked $Py @($Entry, 'install-local', '--root', $PSScriptRoot)
 Invoke-Checked $Py @($Entry, 'doctor')

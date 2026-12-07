@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import profile
+from . import machine, profile
 from .models import MODELS, choose_model, model_file
 from .paths import cache_dir, face_model_path, find_tool, fonts_dir, skill_dir, venv_python
 
@@ -109,11 +109,13 @@ def run_checks(runner=subprocess.run, which=shutil.which) -> list[Check]:
     check("Drop folder", lambda: "" if inbox_path(settings).is_dir() and os.access(inbox_path(settings), os.W_OK)
           else f"Create a writable folder at {inbox_path(settings)}.")
     check("Test render", render)
+    info = machine.settings()
+    results.append(Check("Machine profile", True, machine.summary(info)))
     return results
 
 
 def format_report(checks: list[Check]) -> str:
-    lines = [f"OK  {check.name}" if check.ok else f"FIX {check.name}: {check.detail} -> {check.fix}"
+    lines = [(f"OK  {check.name}" + (f": {check.detail}" if check.detail else "")) if check.ok else f"FIX {check.name}: {check.detail} -> {check.fix}"
              for check in checks]
     count = sum(not check.ok for check in checks)
     lines.append(f"{count} things need fixing." if count else "Everything is ready.")

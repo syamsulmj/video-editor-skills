@@ -31,6 +31,9 @@ def _profile_args(parser):
     setter = subcommands.add_parser("set")
     setter.add_argument("key")
     setter.add_argument("value")
+    machine = subcommands.add_parser("machine", help="show or save this computer's profile (full or lite)")
+    machine.add_argument("--save", action="store_true", help="store what was detected")
+    machine.add_argument("--json", action="store_true")
 
 
 def _profile_run(args):
@@ -41,6 +44,14 @@ def _profile_run(args):
 
     if args.action == "path":
         print(profile.path())
+        return
+    if args.action == "machine":
+        from . import machine
+
+        info = machine.current(profile.load()[0].get("machine", "auto"))
+        if args.save:
+            machine.save(info)
+        print(json.dumps(info, indent=2) if args.json else machine.summary(info))
         return
     settings, problems = profile.load()
     for problem in problems:

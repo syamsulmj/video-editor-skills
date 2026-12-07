@@ -13,6 +13,7 @@ DEFAULTS = {
     "caption_style": "subtitle", "caption_font": "Inter", "accent": "#FF6A00",
     "hook": "ask", "cuts": "ask", "music": "none", "inbox": "~/Videos/Edit Me",
     "cards": "auto", "grade": True, "sfx": True, "whisper_model": "large-v3-turbo-q5_0",
+    "machine": "auto",
 }
 ENUMS = {
     "platform": ("tiktok", "reels", "shorts"),
@@ -21,6 +22,7 @@ ENUMS = {
     "cuts": ("ask", "cut", "keep"),
     "cards": ("auto", "minimal", "none", "glass"),
     "whisper_model": ("auto", *MODELS, "turbo-q5"),
+    "machine": ("auto", "full", "lite"),
 }
 
 
