@@ -32,6 +32,7 @@ const scenes = $$('.sc').map(el => ({
   swaps: $$('[data-swap]', el),
   tilts: $$('[data-tilt]', el),
   picks: $$('[data-pick]', el),
+  pans: $$('[data-pan]', el).filter(e => e.dataset.pan),
 }));
 
 // ---- caption groups: one span per word, a fixed gap from CSS margins (never from text spaces) -----
@@ -168,6 +169,11 @@ window.setT = function (t) {
       let label = '';
       for (const part of s.dataset.swap.split('|')) { const [a, ...rest] = part.split(':'); if (local >= +a) label = rest.join(':'); }
       if (s.textContent !== label) s.textContent = label;
+    }
+    for (const p of cur.pans) {   // a tall screenshot scrolls inside its frame: data-pan="start,duration"
+      const [a, d] = p.dataset.pan.split(',').map(Number), q = cl((local - a) / d);
+      const ease = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+      p.style.transform = `translateY(${-ease * Math.max(0, p.offsetHeight - p.parentElement.offsetHeight)}px)`;
     }
     for (const p of cur.picks) p.classList.toggle('pick', local >= num(p.dataset.pick));
     for (const tl of cur.tilts) {

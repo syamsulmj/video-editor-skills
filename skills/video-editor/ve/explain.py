@@ -3,6 +3,7 @@
 A cue lives in a plan's (or a script line's) `explain` list. Until the HTML animation layer
 exists, `to_cards` turns each cue into the nearest Pillow card so every machine gets a result.
 """
+import re
 
 TYPES = {
     "keyword": ["text"], "counter": ["from", "to"], "list": ["items"], "compare": ["before", "after"],
@@ -31,6 +32,8 @@ def validate_cue(cue: dict, label: str) -> list[str]:
         errors.append(f"{label}: until must be a quote.")
     if "layout" in cue and cue["layout"] not in LAYOUTS:
         errors.append(f"{label}: layout must be one of {', '.join(LAYOUTS)}.")
+    if kind == "image" and cue.get("frame", "phone") != "phone":
+        errors.append(f"{label}: image frame must be phone (or leave it out for a plain picture).")
     for key in ("items", "steps"):
         if key in TYPES[kind] and key in cue and (not isinstance(cue[key], list) or not cue[key]):
             errors.append(f"{label}: {key} must be a non-empty list.")
@@ -73,6 +76,11 @@ def _rows(cue: dict) -> list[dict]:
     return rows
 
 
+def _card_icon(icon: str) -> str:
+    """Cards draw emoji only: a Lucide name (letters, digits, dashes) becomes a dot."""
+    return "•" if re.fullmatch(r"[a-z0-9-]+", icon or "") else icon
+
+
 def _card(cue: dict) -> dict | None:
     kind, at = cue["type"], cue["at"]
     if kind == "keyword":
@@ -87,7 +95,7 @@ def _card(cue: dict) -> dict | None:
         return {"type": "strike", "at": at, "from": cue["before"], "to": cue["after"]}
     if kind == "icons":
         return {"type": "tiles", "at": at, "title": "",
-                "items": [{"icon": entry["icon"], "name": entry["label"]} for entry in cue["items"]]}
+                "items": [{"icon": _card_icon(entry["icon"]), "name": entry["label"]} for entry in cue["items"]]}
     return None
 
 

@@ -17,6 +17,7 @@ ap.add_argument("music"); ap.add_argument("work")
 ap.add_argument("--under", type=float, default=13.5); ap.add_argument("--start", type=float, default=0)
 a = ap.parse_args()
 cut = os.path.join(a.work, "cut.mov"); out = os.path.join(a.work, "music.wav")
+SYNTH = a.music == "synth"  # no track: generate a gentle bed as long as the cut (motion promo's groove)
 
 
 def lufs(path):
@@ -29,6 +30,14 @@ D = float(subprocess.run([find_tool("ffprobe"), "-v", "error", "-select_streams"
                           "-of", "csv=p=0", cut], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
 N = round(D * 48000)
 v = lufs(cut)
+if SYNTH:
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from ve import motion_audio
+    np = motion_audio._np()
+    bed = motion_audio.music_bed(np, [{"theme": "light", "type": "feature", "t0": 0.0, "t1": D}], D)
+    a.music = os.path.join(a.work, "music_synth.wav")
+    motion_audio.write_wav(np, a.music, np.stack([bed, bed], axis=1))
 
 
 def build(gain_db):

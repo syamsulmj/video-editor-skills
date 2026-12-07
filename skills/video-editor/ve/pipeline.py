@@ -82,9 +82,11 @@ def plan_commands(clip: str, work: str, profile: dict, probe_info: dict, plan: d
         return [_command("facesafe", work)]
     if stage == "render":
         output = plan.get("out", str(Path(work) / "final.mp4"))
-        music = profile["music"]
+        music = plan.get("music") or profile["music"]
         commands = [_command("overlay", work, "full", plan.get("frames", "<frames>"))]
-        if music and music != "none":
+        if music == "synth":  # no track to hand: a generated bed, ducked under the voice like any track
+            commands.append(_command("music_bed", "synth", work))
+        elif music and music != "none":
             path = Path(music).expanduser()
             if "://" in music:
                 raise ValueError("Choose a local music file.")
@@ -93,6 +95,8 @@ def plan_commands(clip: str, work: str, profile: dict, probe_info: dict, plan: d
         compose = _command("compose", work, mixed)
         if not music or music == "none":
             compose.append("--no-music")
+        if plan.get("denoise", config.get("denoise", False)):
+            compose.append("--denoise")
         commands.append(compose)
         if profile["sfx"]:
             commands.append(_command("clicks", work, mixed, output))
