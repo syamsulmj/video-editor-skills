@@ -1,0 +1,17 @@
+{
+  "name": "explainer",
+  "summary": "Explaining or teaching to camera, with animations",
+  "cut_mode": "word",
+  "hook": "spoken",
+  "caption_style": "subtitle",
+  "cards": [
+    "headline",
+    "pill",
+    "checklist",
+    "strike",
+    "tiles"
+  ],
+  "zoom": true,
+  "sfx_density": "low",
+  "grade": true
+}

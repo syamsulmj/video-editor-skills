@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "format": "explainer",
+  "platform": "tiktok",
+  "language": "en",
+  "keep": [
+    {
+      "from": "Your laptop sounds",
+      "to": "the thermal paste"
+    }
+  ],
+  "captions": {
+    "key": []
+  },
+  "cards": [],
+  "explain": [
+    {
+      "type": "counter",
+      "at": "forty-seven",
+      "until": "zero",
+      "from": 47,
+      "to": 0,
+      "layout": "overlay"
+    },
+    {
+      "type": "list",
+      "at": "two fixes",
+      "until": "thermal paste",
+      "title": "The fix",
+      "layout": "split",
+      "items": [
+        {
+          "text": "Airflow",
+          "at": "Clean the fan"
+        },
+        {
+          "text": "Cooling",
+          "at": "thermal paste"
+        }
+      ]
+    }
+  ]
+}

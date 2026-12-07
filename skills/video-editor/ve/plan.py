@@ -8,9 +8,9 @@ import json
 import re
 from pathlib import Path
 
-from . import phrases
+from . import explain, phrases
 
-FORMATS = ("talking-head", "promo", "listicle", "room-tour")
+FORMATS = ("talking-head", "promo", "listicle", "room-tour", "explainer")
 CARD_REQUIRED = {
     "hook": ["lines"], "headline": ["lines"], "strike": ["from", "to"], "pill": ["text"],
     "tiles": ["title", "items"], "bars": ["title", "rows"], "checklist": ["title", "rows"], "cta": ["name"],
@@ -89,6 +89,12 @@ def validate(plan: dict) -> list[str]:
         missing = [key for key in CARD_REQUIRED[kind] if key not in card]
         if missing:
             errors.append(f"{kind} card is missing {', '.join(missing)}.")
+    cues = plan.get("explain", [])
+    if not isinstance(cues, list):
+        errors.append("explain must be a list.")
+    else:
+        for index, cue in enumerate(cues, 1):
+            errors.extend(explain.validate_cue(cue, f"explain {index}"))
     return errors
 
 
