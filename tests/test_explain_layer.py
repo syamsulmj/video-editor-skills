@@ -81,6 +81,12 @@ class PlaceTests(unittest.TestCase):
     def test_split_crop_centres_the_face(self):
         placed = xl.place([self.cue("list", "split"), self.cue("list", "split")], [[400, 700], [1600, 1900]], 1200)
         self.assertEqual([p["crop_y"] for p in placed], [70, 960])
+        self.assertTrue(placed[1]["hide_captions"])
+
+    def test_close_face_keeps_the_chin_above_the_subtitles(self):
+        close, tall = xl.place([self.cue("list", "split"), self.cue("list", "split")], [[500, 1412], [600, 1600]], 1200)
+        self.assertEqual((close["crop_y"], close.get("hide_captions")), (598, None))  # chin lands at 814
+        self.assertEqual((tall["crop_y"], tall["hide_captions"]), (750, True))      # trims 15% at most, then hides
 
 
 class CaptionEditTests(unittest.TestCase):
@@ -93,6 +99,13 @@ class CaptionEditTests(unittest.TestCase):
         self.assertEqual(edited["hide"], [[9.0, 9.5], [0.0, 0.9]])
         self.assertEqual(edited["ys"], {"0": 1000, "1": 880})
         self.assertEqual(chunks["ys"], {"0": 1000})
+
+    def test_split_without_room_hides_subtitles(self):
+        words = heard("one two three four")
+        chunks = {"chunks": [[0, 1], [2, 3]]}
+        edited = xl.caption_edits([{"type": "list", "layout": "split", "t0": 1.0, "t1": 1.9, "hide_captions": True}],
+                                  chunks, words)
+        self.assertEqual((edited["hide"], edited["ys"]), ([[1.0, 1.9]], {}))
 
 
 class FrameRangeTests(unittest.TestCase):

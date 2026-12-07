@@ -22,6 +22,8 @@ CHIN_MARGIN = 200
 LOWEST = 1410         # lowest overlay centre: TikTok's own text starts near y 1560
 TOP = 330
 SPLIT_CAPTION_Y = 880  # subtitles at the bottom of the speaker's half
+SPLIT_CHIN_MAX = 814   # the chin must sit above the subtitle line (880 minus half a line and a margin)
+SPLIT_TRIM = 0.15      # a close face may lose this much of its top (forehead, hair) to fit
 NO_FACE_CROP = 300
 EASE = 0.3
 
@@ -82,7 +84,15 @@ def place(timed: list[dict], faces: list, caption_y: int) -> list[dict]:
                         y = max(TOP, top - CHIN_MARGIN)
             cue["y"] = int(y)
         elif cue["layout"] == "split":
-            cue["crop_y"] = int(min(960, max(0, (face[0] + face[1]) / 2 - 480))) if face else NO_FACE_CROP
+            if not face:
+                cue["crop_y"] = NO_FACE_CROP
+            else:
+                top, chin = face
+                centred = (top + chin) / 2 - 480
+                fit = min(chin - SPLIT_CHIN_MAX, top + SPLIT_TRIM * (chin - top))  # raise the chin, trim at most 15%
+                cue["crop_y"] = int(min(960, max(0, centred, fit)))
+                if chin - cue["crop_y"] > SPLIT_CHIN_MAX:
+                    cue["hide_captions"] = True  # the face fills the half: subtitles would cover the mouth
         placed.append(cue)
     return placed
 
@@ -91,11 +101,11 @@ def caption_edits(timed: list[dict], chunks: dict, words: list) -> dict:
     """chunks.json with subtitles hidden under caption-type cues and lifted into the speaker's half in split."""
     edited = {**chunks, "hide": list(chunks.get("hide", [])), "ys": dict(chunks.get("ys", {}))}
     for cue in timed:
-        if cue["type"] in CAPTION_TYPES:
+        if cue["type"] in CAPTION_TYPES or cue.get("hide_captions"):
             edited["hide"].append([cue["t0"], cue["t1"]])
     for k, ids in enumerate(chunks["chunks"]):
         a, b = words[ids[0]][0], words[ids[-1]][1]
-        if any(c["layout"] == "split" and a < c["t1"] and b > c["t0"] for c in timed):
+        if any(c["layout"] == "split" and not c.get("hide_captions") and a < c["t1"] and b > c["t0"] for c in timed):
             edited["ys"][str(k)] = SPLIT_CAPTION_Y
     return edited
 
