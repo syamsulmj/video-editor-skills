@@ -25,3 +25,15 @@ html,body{background:transparent}
 .xm{padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
 .xm img{display:block;max-width:440px;max-height:300px;border-radius:16px}
 .xm span{font:700 22px/1.2 var(--body),Inter,sans-serif;color:#51607f;padding:0 8px 4px}
+/* icons: Lucide SVGs take the text colour */
+.xc svg{display:block;width:1em;height:1em}
+.xi em{color:var(--accent)}.xi em svg{width:52px;height:52px;stroke-width:1.75}
+.xr i svg{width:22px;height:22px;margin:9px;stroke-width:2.25}
+.xgl{display:inline-flex;vertical-align:-.12em;margin-right:.3em;color:var(--accent)}.xgl svg{stroke-width:2.25}
+/* product shot in a phone */
+.xphone{border-radius:36px;padding:7px;background:linear-gradient(150deg,#5a646a,#14181a 38%,#2c3438 70%,#0c0f10);
+ box-shadow:inset 0 0 0 2px #7a858b,0 30px 40px -20px #000c}
+.xscr{width:100%;height:100%;border-radius:30px;overflow:hidden;background:#fff}
+.xshot{display:block;width:100%;height:auto}
+.xcap{font:800 24px/1.15 var(--display),Inter,sans-serif;color:#14213d;text-align:center;max-width:440px}
+.xcut~.xc .xcap{color:#fff}

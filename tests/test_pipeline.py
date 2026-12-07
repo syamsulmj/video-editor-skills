@@ -51,6 +51,23 @@ class PipelineTests(unittest.TestCase):
         self.profile["music"] = "my music.wav"
         self.assertIn("music_bed", self.names(self.commands("render")))
 
+    def test_render_without_plan_uses_the_plan_build_used(self):
+        work = Path(self.work)
+        plan_file = work / "my plan.json"
+        plan_file.write_text(json.dumps({"version": 1, "format": "explainer", "music": "synth", "keep": [{"say": "hello"}]}))
+        built = pipeline._plan_for("build", str(plan_file), work, dry=False)
+        self.assertEqual(built["music"], "synth")
+        recalled = pipeline._plan_for("render", None, work, dry=False)
+        self.assertEqual((recalled["format"], recalled["music"]), ("explainer", "synth"))
+        names = self.names(pipeline.plan_commands(self.clip, work, self.profile, self.info, recalled, "render"))
+        self.assertIn("music_bed", names)
+        compose = next(c for c in pipeline.plan_commands(self.clip, work, self.profile, self.info, recalled, "render")
+                       if Path(c[1]).stem == "compose")
+        self.assertIn("--denoise", compose)  # explainer format turns noise removal on
+
+    def test_render_with_no_plan_anywhere_uses_profile_defaults(self):
+        self.assertEqual(pipeline._plan_for("render", None, Path(self.work), dry=False), {})
+
     def build_explainer(self, cards="auto", plan_cards=None, renderer="Node.js is missing."):
         example = SKILL / "examples" / "explainer"
         work = Path(self.work)

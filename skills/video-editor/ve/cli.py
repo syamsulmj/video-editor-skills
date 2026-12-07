@@ -323,6 +323,23 @@ def _script_run(args):
 register("script", _script_args, _script_run)
 
 
+def _shoot_args(parser):
+    parser.add_argument("url", help="a page of the product's website")
+    parser.add_argument("--out", default=".", help="folder for the picture (default: here)")
+    parser.add_argument("--full", action="store_true", help="the whole page, for a cue that scrolls")
+    parser.add_argument("--links", action="store_true", help="also list the site's links, to pick more pages")
+
+
+def _shoot_run(args):
+    from pathlib import Path
+    from . import shoot
+
+    print(shoot.shoot(args.url, Path(args.out), full=args.full, links=args.links))
+
+
+register("shoot", _shoot_args, _shoot_run)
+
+
 def _prompter_args(parser):
     parser.add_argument("script", help="a script.json")
     parser.add_argument("--port", type=int, default=8765)

@@ -4,7 +4,11 @@ Times are cut-timeline seconds (words_cut.json). Positions are in the 1080x1920 
 The page is drawn frame by frame by motion/render.mjs (alpha mode) and composited by overlay.py.
 """
 import copy
+import html
 import math
+import os
+from pathlib import Path
+import re
 
 from .motion_scenes import STAGGER, content_words
 from .plan import PlanError, _match
@@ -22,6 +26,7 @@ CHIN_MARGIN = 200
 LOWEST = 1410         # lowest overlay centre: TikTok's own text starts near y 1560
 TOP = 330
 SPLIT_CAPTION_Y = 880  # subtitles at the bottom of the speaker's half
+CUTAWAY_CAPTION_Y = 1480  # cutaway content ends near y 1360; TikTok's own text starts near 1560
 SPLIT_CHIN_MAX = 814   # the chin must sit above the subtitle line (880 minus half a line and a margin)
 SPLIT_TRIM = 0.15      # a close face may lose this much of its top (forehead, hair) to fit
 NO_FACE_CROP = 300
@@ -107,6 +112,8 @@ def caption_edits(timed: list[dict], chunks: dict, words: list) -> dict:
         a, b = words[ids[0]][0], words[ids[-1]][1]
         if any(c["layout"] == "split" and not c.get("hide_captions") and a < c["t1"] and b > c["t0"] for c in timed):
             edited["ys"][str(k)] = SPLIT_CAPTION_Y
+        if any(c["layout"] == "cutaway" and a < c["t1"] and b > c["t0"] for c in timed):
+            edited["ys"][str(k)] = CUTAWAY_CAPTION_Y  # no face to dodge: keep clear of the content above
     return edited
 
 
@@ -161,13 +168,45 @@ def _decimals(*values) -> int:
     return max((len(str(v).split(".")[1]) if "." in str(v) else 0) for v in values)
 
 
+def lucide_dir() -> Path:
+    """The Lucide icon set (lucide-static), installed next to the browser renderer by ve motion setup."""
+    if os.environ.get("VE_LUCIDE_PATH"):
+        return Path(os.environ["VE_LUCIDE_PATH"])
+    from .motion import render_dir
+    return render_dir() / "node_modules" / "lucide-static" / "icons"
+
+
+def icon_svg(name: str) -> str | None:
+    """Inline SVG for a Lucide icon name such as "camera" or "map-pin"; None for emoji or unknown names."""
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name or ""):
+        return None
+    path = lucide_dir() / f"{name}.svg"
+    if not path.is_file():
+        return None
+    return re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S).strip()
+
+
+def _glyph(icon: str, number: int, fallback: str = "") -> str:
+    """HTML for an icon: a Lucide SVG, an emoji, or the fallback (a row number)."""
+    if not icon:
+        return html.escape(fallback)
+    svg = icon_svg(icon)
+    if svg:
+        return svg
+    if re.fullmatch(r"[a-z0-9-]+", icon):
+        raise PlanError(f"explain {number}: no Lucide icon named '{icon}'. Pick one from lucide.dev/icons "
+                        f"(run ve motion setup if the icons are missing), or use an emoji.")
+    return html.escape(icon)
+
+
 def _context(cue: dict, number: int, lead: float, out: float, base) -> dict:
     t0 = cue["t0"]
     rel = lambda t: round(max(lead, t - t0 + lead), 2)
-    ctx = {**cue, "lead": lead, "out": out}
+    ctx = {**cue, "lead": lead, "out": out, "glyph": _glyph(cue.get("icon", ""), number)}
     entries = cue.get("items") or cue.get("steps") or []
     ctx["rows"] = [{**entry, "rt": rel(entry.get("t", t0)), "n": i, "arrow": i > 1,
-                    "text": entry.get("text", ""), "label": entry.get("label", ""), "icon": entry.get("icon", "")}
+                    "text": entry.get("text", ""), "label": entry.get("label", ""),
+                    "glyph": _glyph(entry.get("icon", ""), number, str(i) if cue["type"] == "list" else "")}
                    for i, entry in enumerate(entries, 1)]
     if cue["type"] == "counter":
         ctx.update(dec=_decimals(cue["from"], cue["to"]), unit=cue.get("unit", ""))
@@ -178,6 +217,13 @@ def _context(cue: dict, number: int, lead: float, out: float, base) -> dict:
         if not path.is_file():
             raise PlanError(f"explain {number}: image not found: {path}")
         ctx["src"] = path.resolve().as_uri()
+        if cue.get("frame") == "phone":
+            dur = round(cue["t1"] - t0, 2)
+            height = {"split": 420, "cutaway": 520}.get(cue["layout"], 380)
+            ctx.update(phone=True, plain=False, ph=height, pw=round(height * 0.49),
+                       pan=f"{round(lead + 0.4, 2)},{round(dur - 0.25 - lead - 0.4, 2)}" if cue.get("scroll") else "")
+        else:
+            ctx.update(phone=False, plain=True)
     return ctx
 
 

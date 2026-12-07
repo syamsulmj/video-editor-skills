@@ -13,5 +13,6 @@
   ],
   "zoom": true,
   "sfx_density": "low",
-  "grade": true
+  "grade": true,
+  "denoise": true
 }

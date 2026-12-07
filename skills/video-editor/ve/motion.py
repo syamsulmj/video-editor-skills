@@ -512,7 +512,7 @@ def render_setup(log=print) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "package.json").write_text('{"name":"ve-render","private":true}\n', encoding="utf-8")
     log("Installing the browser renderer (about 300 MB)...")
-    _run([npm, "install", "--no-audit", "--no-fund", "playwright@1"], cwd=folder)
+    _run([npm, "install", "--no-audit", "--no-fund", "playwright@1", "lucide-static@0"], cwd=folder)  # + Lucide icons
     cli = folder / "node_modules" / "playwright" / "cli.js"
     _run([node, str(cli), "install", "chromium"], cwd=folder)
 

@@ -21,6 +21,7 @@ import argparse, json, math, os, re, subprocess
 
 ap = argparse.ArgumentParser(); ap.add_argument("work"); ap.add_argument("out")
 ap.add_argument("--no-music", action="store_true"); ap.add_argument("--lufs", type=float, default=-14)
+ap.add_argument("--denoise", action="store_true", help="remove steady background noise (fans, hum, room tone)")
 a = ap.parse_args()
 P = lambda f: os.path.join(a.work, f)
 
@@ -28,6 +29,8 @@ peak = float(re.findall(r"Peak level dB:\s+(-?[\d.inf]+)", subprocess.run(
     [find_tool("ffmpeg"), "-hide_banner", "-nostats", "-i", P("cut.mov"), "-af", "astats=measure_perchannel=none", "-f", "null", "-"],
     capture_output=True, text=True, encoding="utf-8", errors="replace").stderr)[-1])
 gain = max(0, math.floor(-1 - peak)) if math.isfinite(peak) else 0
+# 80 Hz high-pass for rumble, then FFT noise reduction that learns the room's noise as it goes
+CLEAN = "highpass=f=80,afftdn=nr=14:nf=-42:tn=1," if a.denoise else ""
 
 inputs = ["-i", P("cut.mov"), "-i", P("captions.mov")]
 # split explain cues: the speaker moves into the top half while the animation fills the bottom (explain.json)
@@ -42,7 +45,7 @@ for k, o in enumerate(ovs):
     fc.append(f"[{last}][o{k}]overlay={o.get('x', 90)}:{o.get('y', 260)}:enable='between(t,{o['start']},{o['end']})':shortest=1[v{k + 1}]")
     last = f"v{k + 1}"; idx += 1
 music = not a.no_music and os.path.exists(P("music.wav"))
-fc.append(f"[0:a]volume={gain}dB[voice]")
+fc.append(f"[0:a]{CLEAN}volume={gain}dB[voice]")
 if music:
     inputs += ["-i", P("music.wav")]
     fc.append(f"[voice][{idx}:a]amix=inputs=2:normalize=0:duration=first[mix]")
@@ -54,7 +57,7 @@ fr = subprocess.run([find_tool("ffprobe"), "-v", "error", "-select_streams", "v:
 
 # pass 1: measure the mix (audio-only graph: an unconnected video output would make ffmpeg refuse the graph)
 a_inputs = ["-i", P("cut.mov")] + (["-i", P("music.wav")] if music else [])
-a_fc = f"[0:a]volume={gain}dB[voice];" + ("[voice][1:a]amix=inputs=2:normalize=0:duration=first[m0]" if music else "[voice]anull[m0]")
+a_fc = f"[0:a]{CLEAN}volume={gain}dB[voice];" + ("[voice][1:a]amix=inputs=2:normalize=0:duration=first[m0]" if music else "[voice]anull[m0]")
 m = subprocess.run([find_tool("ffmpeg"), "-hide_banner", "-nostats", *a_inputs, "-filter_complex",
                     a_fc + f";[m0]loudnorm=I={a.lufs}:TP=-1:LRA=11:print_format=json[mix]",
                     "-map", "[mix]", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
@@ -73,5 +76,5 @@ subprocess.run([find_tool("ffmpeg"), "-y", "-v", "error", *inputs, "-filter_comp
 r = subprocess.run([find_tool("ffmpeg"), "-hide_banner", "-nostats", "-i", a.out, "-af", "ebur128=peak=true", "-f", "null", "-"],
                    capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
 I = re.findall(r"I:\s+(-?[\d.]+) LUFS", r)[-1]; tp = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", r)[-1]
-print(f"voice +{gain} dB (peak was {peak:.1f} dBFS), music {'on' if music else 'off'}, {len(ovs)} image overlays")
+print(f"voice +{gain} dB (peak was {peak:.1f} dBFS){', noise removed' if a.denoise else ''}, music {'on' if music else 'off'}, {len(ovs)} image overlays")
 print(f"{a.out}: {I} LUFS, true peak {tp} dBFS")
