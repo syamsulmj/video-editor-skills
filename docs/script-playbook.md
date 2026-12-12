@@ -69,4 +69,4 @@ Show the person the hooks and lines before they record. After they approve, offe
 
 ## Recording it
 
-`ve prompter script.json --record --work WORK` turns the teleprompter into a camera page: they read with the script next to the lens and record one line per take, redoing any line as often as they like (or the whole script in one go). A browser opens the camera only on the computer running it or over HTTPS, so on a phone it needs an HTTPS tunnel. Then `ve takes join script.json --work WORK` makes one recording of all the takes, and `ve transcribe` and `ve script match` keep the best take of each line.
+`ve prompter script.json --record --work WORK` turns the teleprompter into a camera page: they read with the script scrolling next to the lens in one continuous take, or switch to one line per take and redo any line as often as they like. A browser opens the camera only on the computer running it or over HTTPS, so on a phone it needs an HTTPS tunnel. Then `ve takes join script.json --work WORK` makes one recording of all the takes, and `ve transcribe` and `ve script match` keep the best take of each line.

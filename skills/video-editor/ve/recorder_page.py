@@ -80,7 +80,7 @@ PAGE = r"""<!DOCTYPE html>
 </div>
 <div id="panel">
   <div id="dots"></div>
-  <div class="slider" id="speedRow" hidden><span data-t="speed"></span><input id="speed" type="range" min="10" max="90" value="25"></div>
+  <div class="slider" id="speedRow" hidden><span data-t="speed"></span><input id="speed" type="range" min="80" max="220" step="5" value="130"></div>
   <div class="slider"><span data-t="size"></span><input id="size" type="range" min="20" max="44" value="28"></div>
   <div id="controls">
     <div id="left"><button id="again" data-t="again" hidden></button></div>
@@ -100,7 +100,7 @@ const endpoint = name => uploadBase ? uploadBase.replace(/\/?$/, '/') + name : n
 const SID = [CONFIG.id, linesUrl, uploadBase].join('|');
 const $ = id => document.getElementById(id);
 
-let lines = [], index = 0, mode = 'line';
+let lines = [], index = 0, mode = CONFIG.mode;
 let stream = null, mime = '', recorder = null, saving = false, startedAt = 0, tick = 0;
 let queue = [], sent = 0, pumping = false, retryTimer = 0, doneWanted = false, toastTimer = 0;
 let paused = false, position = 0, lastFrame = 0;
@@ -292,18 +292,31 @@ function stop() { if (recording()) recorder.stop(); }
 
 // ---- whole mode scrolling ----------------------------------------------------------------------
 
-function highlight() {
-  const box = $('whole'), mid = box.scrollTop + box.clientHeight * 0.25;
-  [...box.children].forEach(p => p.classList.toggle('now', p.offsetTop <= mid && p.offsetTop + p.offsetHeight > mid));
+// The line being read sits a quarter of the way down, near the lens. Scrolling waits until the reader gets there.
+const readingPoint = () => $('whole').clientHeight * 0.25;
+
+// Pixels a second that read the whole script at the speed slider's words a minute, at any text size.
+function pace() {
+  const p = $('whole').children;
+  if (!p.length) return 0;
+  const height = p[p.length - 1].offsetTop + p[p.length - 1].offsetHeight - p[0].offsetTop;
+  const words = lines.join(' ').split(/\s+/).length;
+  return height / words * Number($('speed').value) / 60;
 }
 
-function rewind() { position = 0; $('whole').scrollTop = 0; highlight(); }
+function highlight() {
+  const at = Math.max(0, position + readingPoint());
+  const passed = [...$('whole').children].filter(p => p.offsetTop <= at);
+  [...$('whole').children].forEach(p => p.classList.toggle('now', p === passed[passed.length - 1]));
+}
+
+function rewind() { position = -readingPoint(); $('whole').scrollTop = 0; highlight(); }
 
 function scroll(time) {
   if (!recording()) return;
   if (!paused && lastFrame) {
-    position += (time - lastFrame) / 1000 * Number($('speed').value) * (Number($('size').value) / 28);
-    $('whole').scrollTop = position;
+    position += (time - lastFrame) / 1000 * pace();
+    $('whole').scrollTop = Math.max(0, position);
   }
   lastFrame = time;
   highlight();
@@ -325,7 +338,12 @@ $('nextLine').onclick = () => goTo(index + 1);
 $('mode').onclick = () => { if (busy()) return; mode = mode === 'line' ? 'whole' : 'line'; paused = false; render(); rewind(); };
 $('pause').onclick = () => { paused = !paused; render(); };
 $('whole').onclick = () => $('pause').onclick();
-$('size').oninput = e => { document.documentElement.style.setProperty('--font', e.target.value + 'px'); highlight(); };
+$('size').oninput = e => {
+  const before = pace();
+  document.documentElement.style.setProperty('--font', e.target.value + 'px');
+  if (before && position > 0) { position *= pace() / before; $('whole').scrollTop = position; }  // keep the place
+  highlight();
+};
 $('done').onclick = () => {
   if (busy()) return;
   doneWanted = true;
@@ -353,6 +371,7 @@ fetch(linesUrl).then(async response => {
     $('dots').appendChild(dot);
   });
   render();
+  rewind();
 }).catch(error => toast(error.message, true));
 render();
 resume();
@@ -366,5 +385,5 @@ def page_html(ui: str = "en", script_id: str = "") -> str:
     """The recorder with its buttons in `ui`, whatever the script's language. `script_id` keeps unsent takes with their script."""
     code = str(ui).split("-")[0].lower()
     code = code if code in LABELS else "en"
-    config = json.dumps({"id": script_id, "labels": LABELS[code]}, ensure_ascii=False).replace("<", "\\u003c")
+    config = json.dumps({"id": script_id, "mode": "whole", "labels": LABELS[code]}, ensure_ascii=False).replace("<", "\\u003c")
     return PAGE.replace("__LANG__", code).replace("__CONFIG__", config)

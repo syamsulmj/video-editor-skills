@@ -70,6 +70,12 @@ class PageTests(RecorderCase):
         for label in ("Rakam", "Siap"):
             self.assertIn(f'"{label}"', page)
 
+    def test_opens_on_one_continuous_scrolling_take(self):
+        page = self.get(self.serve(record=True) + "/")
+        config = json.loads(re.search(r"const CONFIG = (.*);", page).group(1))
+        self.assertEqual(config["mode"], "whole")
+        self.assertIn('max="220" step="5" value="130"', page)
+
     def test_recorder_only_with_the_flag(self):
         page = self.get(self.serve() + "/")
         self.assertNotIn("MediaRecorder", page)
