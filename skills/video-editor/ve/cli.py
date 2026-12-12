@@ -365,6 +365,7 @@ def _prompter_args(parser):
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--lan", action="store_true", help="also open it to phones on the same Wi-Fi")
     parser.add_argument("--record", action="store_true", help="a page that records you with the camera while you read")
+    parser.add_argument("--work", help="with --record: the work folder the takes are saved in")
 
 
 def _prompter_run(args):
@@ -373,7 +374,10 @@ def _prompter_run(args):
 
     path = Path(args.script).expanduser()
     script.load_script(path)  # refuse a broken script before opening anything
-    server = prompter.make_server(path, lan=args.lan, port=args.port, record=args.record)
+    if args.record and not args.work:
+        raise ValueError("--record needs --work WORK, the folder the takes are saved in.")
+    work = Path(args.work).expanduser() if args.record else None
+    server = prompter.make_server(path, lan=args.lan, port=args.port, record=args.record, work=work)
     port = server.server_address[1]
     print(f"Teleprompter: http://127.0.0.1:{port}")
     if args.lan:
@@ -381,6 +385,11 @@ def _prompter_run(args):
         if address:
             print(f"On your phone (same Wi-Fi): http://{address}:{port}")
         print("Anyone on this network can open the script while this runs.")
+    if args.record:
+        print(f"Takes are saved in {work / 'takes'}")
+        print("A phone only opens its camera over HTTPS. Record with this computer's camera, or open this through "
+              "an HTTPS tunnel on your phone (anyone with the tunnel address can then send files here). "
+              "Plain --lan http is for reading only.")
     print("Press Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()

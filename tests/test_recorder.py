@@ -1,14 +1,20 @@
+import contextlib
+import http.client
+import io
 import json
 from pathlib import Path
 import re
+import socket
 import tempfile
 import threading
 import unittest
+from unittest import mock
+import urllib.error
 import urllib.request
 
 from tests.test_paths import SKILL
 from tests.test_prompter import SCRIPT
-from ve import prompter, recorder_page
+from ve import cli, prompter, recorder_page, script
 
 
 class RecorderCase(unittest.TestCase):
@@ -60,3 +66,123 @@ class PageTests(RecorderCase):
     def test_recorder_only_with_the_flag(self):
         page = self.get(self.serve() + "/")
         self.assertNotIn("MediaRecorder", page)
+
+
+class ServerTests(RecorderCase):
+    def setUp(self):
+        super().setUp()
+        self.work = self.root / "work"
+        self.base = self.serve(record=True, work=self.work)
+
+    def post(self, path, data=b"video", kind="video/mp4"):
+        headers = {"Content-Type": kind} if kind else {}
+        request = urllib.request.Request(self.base + path, data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, response.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            return error.code, error.read().decode("utf-8")
+
+    def saved(self):
+        takes = self.work / "takes"
+        return sorted(p.name for p in takes.iterdir()) if takes.is_dir() else []
+
+    def test_take_is_saved_under_a_name_the_server_picks(self):
+        status, body = self.post("/take?line=2&take=1", b"abc", "video/mp4;codecs=avc1,mp4a")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"ok": True, "name": "line-02-take-01.mp4", "take": 1})
+        self.assertEqual((self.work / "takes" / "line-02-take-01.mp4").read_bytes(), b"abc")
+        self.post("/take?line=1&take=3", kind="video/quicktime")
+        self.post("/take?line=0&take=1", kind="video/webm")  # line 0 is a whole-script take
+        self.assertEqual(self.saved(), ["line-00-take-01.webm", "line-01-take-03.mov", "line-02-take-01.mp4"])
+
+    def test_an_existing_take_is_never_overwritten(self):
+        self.post("/take?line=1&take=1", b"first")
+        self.assertEqual(json.loads(self.post("/take?line=1&take=1", b"first")[1])["take"], 1)  # a resend
+        self.assertEqual(json.loads(self.post("/take?line=1&take=1", b"second", "video/webm")[1])["take"], 2)
+        self.assertEqual(self.saved(), ["line-01-take-01.mp4", "line-01-take-02.webm"])
+        self.assertEqual((self.work / "takes" / "line-01-take-01.mp4").read_bytes(), b"first")
+
+    def test_bad_content_type(self):
+        for kind in ("text/plain", "video/x-matroska"):
+            self.assertEqual(self.post("/take?line=1&take=1", kind=kind)[0], 415)
+        self.assertEqual(self.saved(), [])
+
+    def test_bad_or_out_of_range_line_and_take(self):
+        count = len(script.spoken_lines(SCRIPT))
+        for query in (f"line={count + 1}&take=1", "line=-1&take=1", "line=a&take=1", "line=..%2F1&take=1", "take=1",
+                      "line=1", "line=1&take=0", "line=1&take=1000", "line=1&take=1.5"):
+            self.assertEqual(self.post("/take?" + query)[0], 400, query)
+        self.assertEqual(self.saved(), [])
+        self.assertEqual(self.post(f"/take?line={count}&take=1")[0], 200)
+
+    def test_oversize_and_empty_bodies(self):
+        host, port = self.base.removeprefix("http://").split(":")
+        for length, expected in ((200 * 1024 * 1024 + 1, 413), (0, 400)):
+            connection = http.client.HTTPConnection(host, int(port), timeout=5)
+            self.addCleanup(connection.close)
+            connection.putrequest("POST", "/take?line=1&take=1")
+            connection.putheader("Content-Type", "video/mp4")
+            connection.putheader("Content-Length", str(length))
+            connection.endheaders()
+            self.assertEqual(connection.getresponse().status, expected)
+        self.assertEqual(self.saved(), [])
+
+    def test_cut_off_upload_leaves_nothing(self):
+        host, port = self.base.removeprefix("http://").split(":")
+        with socket.create_connection((host, int(port)), timeout=5) as client:
+            client.sendall(b"POST /take?line=1&take=1 HTTP/1.1\r\nHost: x\r\nContent-Type: video/mp4\r\n"
+                           b"Content-Length: 100\r\n\r\nhalf")
+            client.shutdown(socket.SHUT_WR)
+            self.assertIn(b" 400 ", client.recv(200))
+        self.assertEqual(self.saved(), [])
+
+    def test_done_writes_time_and_counts(self):
+        self.post("/take?line=1&take=1", b"a")
+        self.post("/take?line=1&take=2", b"b")
+        self.post("/take?line=2&take=1", b"c")
+        status, body = self.post("/done", b"{}", "application/json")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"ok": True, "takes": 3})
+        done = json.loads((self.work / "takes" / "done.json").read_text(encoding="utf-8"))
+        self.assertEqual((done["takes"], done["lines"]), (3, {"1": 2, "2": 1}))
+        self.assertRegex(done["time"], r"^\d{4}-\d\d-\d\dT")
+
+    def test_done_refuses_a_plain_cross_site_post(self):
+        self.assertEqual(self.post("/done", b"x=1", "application/x-www-form-urlencoded")[0], 415)
+        self.assertEqual(self.saved(), [])
+
+    def test_uploads_only_from_this_computer(self):
+        self.assertTrue(prompter.is_local("127.0.0.1"))
+        self.assertFalse(prompter.is_local("192.168.1.20"))
+        with mock.patch.object(prompter, "is_local", return_value=False):
+            self.assertEqual(self.post("/take?line=1&take=1")[0], 403)
+            self.assertEqual(self.post("/done", b"{}", "application/json")[0], 403)
+        self.assertEqual(self.saved(), [])
+
+    def test_lines_unchanged_and_other_posts_refused(self):
+        self.assertEqual(json.loads(self.get(self.base + "/lines")), {"lines": script.spoken_lines(SCRIPT)})
+        self.assertEqual(self.post("/lines")[0], 405)
+
+    def test_plain_teleprompter_refuses_takes(self):
+        self.base = self.serve()
+        self.assertEqual(self.post("/take?line=1&take=1")[0], 405)
+
+
+class CommandTests(RecorderCase):
+    def run_cli(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+            with mock.patch.object(prompter._Server, "serve_forever", side_effect=KeyboardInterrupt):
+                code = cli.main(["prompter", str(self.path), "--port", "0", *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_record_requires_a_work_folder(self):
+        code, _, err = self.run_cli("--record")
+        self.assertEqual(code, 1)
+        self.assertIn("--work", err)
+
+    def test_record_prints_where_takes_go_and_the_https_note(self):
+        code, out, _ = self.run_cli("--record", "--work", str(self.root / "w"))
+        self.assertEqual(code, 0)
+        self.assertIn("HTTPS", out)
+        self.assertIn(str(self.root / "w" / "takes"), out)
