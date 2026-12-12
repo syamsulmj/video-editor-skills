@@ -400,3 +400,23 @@ def _prompter_run(args):
 
 
 register("prompter", _prompter_args, _prompter_run)
+
+
+def _takes_args(parser):
+    subcommands = parser.add_subparsers(dest="action", required=True)
+    join = subcommands.add_parser("join", help="join the teleprompter's takes into WORK/recording.mp4")
+    join.add_argument("script")
+    join.add_argument("--work", required=True, help="the work folder given to ve prompter --record")
+
+
+def _takes_run(args):
+    from pathlib import Path
+    from . import script, takes
+
+    data = script.load_script(Path(args.script).expanduser())
+    out, report = takes.join(Path(args.work).expanduser(), script.spoken_lines(data))
+    print("\n".join(report))
+    print(out)
+
+
+register("takes", _takes_args, _takes_run)
