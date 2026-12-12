@@ -1,6 +1,9 @@
 """Scripts for talking-to-camera explainers: hooks, lines and the explain cue on each line."""
 import json
+import os
 from pathlib import Path
+import shutil
+import tempfile
 
 from . import explain
 from .motion_scenes import content_words
@@ -80,10 +83,56 @@ def load_script(path: Path) -> dict:
     return data
 
 
+def _spoken(text: str) -> str:
+    return text.replace("*", "").strip()
+
+
 def spoken_lines(script: dict) -> list[str]:
     """What the person reads, in order: the chosen hook, then every line. Markup removed."""
     texts = [script["hooks"][script["hook"]]] + [line["say"] for line in script["lines"]]
-    return [text.replace("*", "").strip() for text in texts]
+    return [_spoken(text) for text in texts]
+
+
+def _replace(path: Path, text: str) -> None:
+    """Write through a temporary file, so a reader sees the old script or the new one and never half of one."""
+    handle, part = tempfile.mkstemp(suffix=".part", dir=path.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(text)
+        shutil.copymode(path, part)
+        os.replace(part, path)
+    finally:
+        Path(part).unlink(missing_ok=True)
+
+
+def rewrite(path: Path, rows: list[str]) -> None:
+    """Put edited lines into the script: the first row is the chosen hook, the rest are the lines.
+
+    A row nobody changed keeps its line as it was, cue and markup included; a changed one is only its text.
+    The previous version is kept next to the script as NAME.bak. An invalid result leaves both files alone.
+    """
+    path = Path(path).resolve()
+    old = load_script(path)
+    rows = [row.strip() for row in rows if _spoken(row)]
+    if not rows:
+        raise PlanError("Write at least the opening hook and one line.")
+    hook = old["hooks"][old["hook"]]
+    unused = list(old["lines"])
+    lines = []
+    for row in rows[1:]:
+        same = next((i for i, line in enumerate(unused) if _spoken(line["say"]) == _spoken(row)), None)
+        lines.append({"say": row} if same is None else unused.pop(same))
+    hooks = {**old["hooks"], old["hook"]: hook if _spoken(hook) == _spoken(rows[0]) else rows[0]}
+    new = {**old, "hooks": hooks, "lines": lines}
+    errors = validate(new)
+    if errors:
+        raise PlanError("\n".join(errors))
+    if new == old:
+        return
+    text = json.dumps(new, ensure_ascii=False, indent=2) + "\n"
+    text.encode("utf-8")  # half an emoji cannot be written: refuse before touching anything
+    shutil.copy2(path, path.with_name(path.name + ".bak"))
+    _replace(path, text)
 
 
 def estimate(script: dict, wpm: int = DEFAULT_WPM) -> dict:

@@ -182,6 +182,92 @@ class ServerTests(RecorderCase):
         self.assertEqual(self.post("/take?line=1&take=1")[0], 405)
 
 
+class ScriptTests(RecorderCase):
+    CUE = {"type": "keyword", "text": "Simpan", "at": "duit"}
+    DATA = {"version": 1, "format": "explainer", "language": "ms", "platform": "reels", "topic": "wang",
+            "hooks": {"a": "Kenapa *duit* habis?", "b": "Gaji masuk, gaji hilang"}, "hook": "a",
+            "lines": [{"say": "Simpan *duit* dulu", "explain": CUE}, {"say": "Belanja kemudian", "explain":
+                      {"type": "keyword", "text": "Belanja", "at": "kemudian"}}]}
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.DATA)
+        self.original = self.path.read_bytes()
+        self.base = self.serve(record=True, work=self.root / "work")
+        self.backup = self.root / "script.json.bak"
+
+    post = ServerTests.post
+
+    def save(self, *rows):
+        return self.post("/script", json.dumps({"lines": rows}).encode("utf-8"), "application/json")
+
+    def stored(self):
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def assert_untouched(self):
+        self.assertEqual(self.path.read_bytes(), self.original)
+        self.assertFalse(self.backup.exists())
+        self.assertEqual(list(self.root.glob("*.part")), [])
+
+    def test_saves_keeps_unchanged_cues_and_drops_changed_ones(self):
+        status, _ = self.save("Kenapa duit habis?", "", "Buat bajet 📝 — “serius”", "Simpan duit dulu", "Belanja lepas itu", "  ")
+        self.assertEqual(status, 200)
+        data = self.stored()
+        self.assertEqual(data["hooks"], self.DATA["hooks"])  # unchanged, so the markup stays
+        self.assertEqual(data["lines"], [{"say": "Buat bajet 📝 — “serius”"}, self.DATA["lines"][0],
+                                         {"say": "Belanja lepas itu"}])
+        for key in ("version", "format", "language", "platform", "topic", "hook"):
+            self.assertEqual(data[key], self.DATA[key])
+        self.assertIn("📝", self.path.read_text(encoding="utf-8"))
+        self.assertEqual(self.backup.read_bytes(), self.original)
+        self.assertEqual(json.loads(self.get(self.base + "/lines"))["lines"],
+                         ["Kenapa duit habis?", "Buat bajet 📝 — “serius”", "Simpan duit dulu", "Belanja lepas itu"])
+        self.assertEqual(list(self.root.glob("*.part")), [])
+
+    def test_first_row_replaces_only_the_chosen_hook(self):
+        self.assertEqual(self.save("Duit pergi mana?", "Simpan duit dulu")[0], 200)
+        self.assertEqual(self.stored()["hooks"], {"a": "Duit pergi mana?", "b": "Gaji masuk, gaji hilang"})
+
+    def test_backup_is_the_previous_version(self):
+        self.save("Satu", "Dua")
+        first = self.path.read_bytes()
+        self.save("Satu", "Tiga")
+        self.assertEqual(self.backup.read_bytes(), first)
+        self.save("Satu", "Tiga")  # nothing changed: the backup still holds the version before
+        self.assertEqual(self.backup.read_bytes(), first)
+
+    def test_refuses_an_invalid_script(self):
+        for rows, message in (((), "at least"), (("Satu",), "non-empty"), (("Satu", "\ud800"), "surrogates")):
+            status, body = self.save(*rows)
+            self.assertEqual(status, 400, rows)
+            self.assertIn(message, body)
+        for body in (b"not json", b"[]", b'{"lines": "Satu"}', b'{"lines": [1]}', b"[" * 60000):
+            self.assertEqual(self.post("/script", body, "application/json")[0], 400, body[:20])
+        self.assert_untouched()
+
+    def test_refuses_other_computers_other_types_and_large_bodies(self):
+        body = json.dumps({"lines": ["Satu", "Dua"]}).encode()
+        with mock.patch.object(prompter, "is_local", return_value=False):
+            self.assertEqual(self.post("/script", body, "application/json")[0], 403)
+        self.assertEqual(self.post("/script", body, "text/plain")[0], 415)
+        host, port = self.base.removeprefix("http://").split(":")
+        for length, expected in ((64 * 1024 + 1, 413), (None, 411)):
+            connection = http.client.HTTPConnection(host, int(port), timeout=5)
+            self.addCleanup(connection.close)
+            connection.putrequest("POST", "/script")
+            connection.putheader("Content-Type", "application/json")
+            if length:
+                connection.putheader("Content-Length", str(length))
+            connection.endheaders()
+            self.assertEqual(connection.getresponse().status, expected)
+        self.assert_untouched()
+
+    def test_only_in_record_mode(self):
+        self.base = self.serve()
+        self.assertEqual(self.save("Satu", "Dua")[0], 405)
+        self.assert_untouched()
+
+
 class CommandTests(RecorderCase):
     def run_cli(self, *args):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:

@@ -1,7 +1,8 @@
 """A local teleprompter: shows a script one line at a time, like a news anchor's prompter.
 
 Read-only and local by default. The script is re-read on every request, so edits show on reload.
-With record on, the page is the camera recorder and this computer may send it takes (see recorder_page).
+With record on, the page is the camera recorder and this computer may send it takes and edit the script
+(see recorder_page).
 """
 from datetime import datetime
 import filecmp
@@ -22,6 +23,7 @@ from urllib.parse import parse_qs
 from . import recorder_page, script, takes
 
 MAX_TAKE = 200 * 1024 * 1024
+MAX_SCRIPT = 64 * 1024
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -123,6 +125,7 @@ def _keep(part: Path, work: Path, line: int, take: int, extension: str) -> tuple
 
 def _handler(script_path: Path, record: bool = False, work: Path | None = None, ui: str = "en"):
     naming = threading.Lock()
+    editing = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 120  # a phone that goes away mid-upload must not hold a thread for ever
@@ -154,22 +157,24 @@ def _handler(script_path: Path, record: bool = False, work: Path | None = None, 
 
         def do_POST(self):
             path, _, query = self.path.partition("?")
-            if work is None or path not in ("/take", "/done"):
+            if work is None or path not in ("/take", "/done", "/script"):
                 return self._refuse()
             length = self.headers.get("Content-Length", "")
             if not re.fullmatch(r"[0-9]{1,12}", length):
                 return self._send(HTTPStatus.LENGTH_REQUIRED, "text/plain", "Content-Length is required.")
             length = int(length)
-            if length > MAX_TAKE:
-                return self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "text/plain", "A take can be 200 MB at most.")
+            if length > (MAX_SCRIPT if path == "/script" else MAX_TAKE):
+                limit = "A script can be 64 KB" if path == "/script" else "A take can be 200 MB"
+                return self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "text/plain", f"{limit} at most.")
             if not is_local(self.client_address[0]):
-                return self._reject(length, HTTPStatus.FORBIDDEN, "Takes are only accepted from this computer.")
+                what = "Script changes" if path == "/script" else "Takes"
+                return self._reject(length, HTTPStatus.FORBIDDEN, f"{what} are only accepted from this computer.")
             kind = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
-            if path == "/done":
+            if path != "/take":
                 if kind != "application/json":  # a web page elsewhere cannot send this without asking first
                     return self._reject(length, HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Send application/json.")
-                self.rfile.read(length)
-                return self._done()
+                body = self.rfile.read(length)
+                return self._done() if path == "/done" else self._script(body)
             self._take(length, kind, parse_qs(query))
 
         def _reject(self, length: int, status, message: str):
@@ -200,14 +205,31 @@ def _handler(script_path: Path, record: bool = False, work: Path | None = None, 
                     while length > 0:
                         chunk = self.rfile.read(min(length, 1 << 20))
                         if not chunk:
-                            return self._send(HTTPStatus.BAD_REQUEST, "text/plain", "The upload was cut off.")
+                            break
                         out.write(chunk)
                         length -= len(chunk)
+                if length:  # delete the piece before answering
+                    part.unlink()
+                    return self._send(HTTPStatus.BAD_REQUEST, "text/plain", "The upload was cut off.")
                 with naming:
                     take, path = _keep(part, work, line, take, takes.EXTENSIONS[kind])
             finally:
                 part.unlink(missing_ok=True)
             self._send(HTTPStatus.OK, "application/json", json.dumps({"ok": True, "name": path.name, "take": take}))
+
+        def _script(self, body: bytes):
+            try:
+                data = json.loads(body.decode("utf-8"))
+                rows = data.get("lines") if isinstance(data, dict) else None
+                if not isinstance(rows, list) or not all(isinstance(row, str) for row in rows):
+                    raise ValueError('Send {"lines": ["...", "..."]}.')
+                with editing:
+                    script.rewrite(script_path, rows)
+            except (ValueError, RecursionError) as exc:  # bad JSON, bad text or an invalid script
+                return self._send(HTTPStatus.BAD_REQUEST, "text/plain", str(exc))
+            except OSError as exc:
+                return self._send(HTTPStatus.INTERNAL_SERVER_ERROR, "text/plain", f"Could not save the script: {exc}")
+            self._send(HTTPStatus.OK, "application/json", json.dumps({"ok": True}))
 
         def _done(self):
             counts = {str(line): len(found) for line, found in takes.saved(work).items()}

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added a recording teleprompter, `ve prompter script.json --record --work WORK`: the front camera full screen with the script near the lens, one continuous take with the script scrolling at about 130 words a minute, or line-by-line takes, each take kept on the device until the computer confirms it, buttons in English, or Malay with `--ui ms`. Phones need HTTPS for the camera, and only the computer running it (or a tunnel on it) can save takes.
+- The recording page can edit its own script: one line per row, saved back to `script.json` with a `script.json.bak` of the previous version. Unchanged lines keep their `explain` cue.
 - Added `ve takes join`: joins every take, in line then take order, into one upright 1080x1920, 30 fps recording at about -14 LUFS, ready for `ve transcribe` and `ve script match`.
 - Added the script-first explainer flow for talking to camera: the script playbook, `script.json` with alternative hooks and an explain cue per line, `ve script check` (validates, refuses a cue that repeats the spoken words, estimates the length at the language's reading pace) and `ve script match` (keeps the cleanest take of each line and writes the edit plan, naming any line it could not find).
 - Added `ve prompter`: a local, read-only teleprompter page that shows the script one line at a time, with text size and mirror controls. Local only unless `--lan` is given.

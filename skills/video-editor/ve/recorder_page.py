@@ -5,11 +5,15 @@ LABELS = {
     "en": {"open": "Open camera", "https": "Camera needs HTTPS", "blocked": "Camera blocked", "record": "Record",
            "stop": "Stop", "again": "Again", "next": "Next", "done": "Done", "pause": "Pause", "resume": "Resume",
            "speed": "Speed", "size": "Size", "line": "Line", "whole": "Whole", "sent": "sent", "waiting": "left",
-           "takes": "takes", "failed": "Recording failed", "unsaved": "Not saved. Keep this page open"},
+           "takes": "takes", "failed": "Recording failed", "unsaved": "Not saved. Keep this page open",
+           "edit": "Edit", "save": "Save", "cancel": "Cancel", "rows": "One line per row. The first row is the opening hook.",
+           "notSaved": "Script not saved"},
     "ms": {"open": "Buka kamera", "https": "Kamera perlu HTTPS", "blocked": "Kamera disekat", "record": "Rakam",
            "stop": "Henti", "again": "Lagi", "next": "Seterusnya", "done": "Siap", "pause": "Jeda", "resume": "Sambung",
            "speed": "Laju", "size": "Saiz", "line": "Baris", "whole": "Penuh", "sent": "dihantar", "waiting": "belum",
-           "takes": "take", "failed": "Rakaman gagal", "unsaved": "Belum disimpan. Jangan tutup"},
+           "takes": "take", "failed": "Rakaman gagal", "unsaved": "Belum disimpan. Jangan tutup",
+           "edit": "Ubah", "save": "Simpan", "cancel": "Batal", "rows": "Satu baris satu ayat. Baris pertama ialah pembuka.",
+           "notSaved": "Skrip tidak disimpan"},
 }
 
 PAGE = r"""<!DOCTYPE html>
@@ -61,6 +65,16 @@ PAGE = r"""<!DOCTYPE html>
   #rec:disabled { opacity: .5; }
   #toast { position: fixed; left: 50%; top: 52%; transform: translateX(-50%); max-width: 90vw; background: #000c;
            padding: 12px 18px; border-radius: 22px; font-weight: 600; text-align: center; }
+  #edit { width: 44px; padding: 0; font-size: 13px; }
+  #editor { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; background: #000;
+            padding: calc(var(--top) + 10px) 10px calc(var(--bottom) + 12px); }
+  #editor header { display: flex; justify-content: space-between; }
+  #editor button { background: #333; }
+  #editor #save { background: #f26b1d; }
+  #editor p { margin: 0; font-size: 13px; opacity: .7; }
+  #editor #problem { color: #ff7a7a; opacity: 1; white-space: pre-wrap; max-height: 30%; overflow: auto; }
+  #text { flex: 1; min-height: 0; width: 100%; resize: none; font: inherit; font-size: 18px; line-height: 1.5; color: #fff;
+          background: #141414; border: 0; border-radius: 12px; padding: 12px; user-select: text; -webkit-user-select: text; }
   #start { position: fixed; inset: 0; display: grid; place-items: center; background: #000; }
   #start button { background: #f26b1d; height: 52px; padding: 0 28px; font-size: 17px; border-radius: 26px; }
 </style>
@@ -76,6 +90,7 @@ PAGE = r"""<!DOCTYPE html>
   <button id="mode"></button>
   <div class="chip" id="timer">0:00</div>
   <div class="chip" id="sent"></div>
+  <button id="edit" data-t="edit"></button>
   <button id="done"></button>
 </div>
 <div id="panel">
@@ -89,6 +104,12 @@ PAGE = r"""<!DOCTYPE html>
   </div>
 </div>
 <div id="toast" hidden></div>
+<div id="editor" hidden>
+  <header><button id="cancel" data-t="cancel"></button><button id="save" data-t="save"></button></header>
+  <p data-t="rows"></p>
+  <p id="problem" role="alert" hidden></p>
+  <textarea id="text" spellcheck="false" autocapitalize="sentences"></textarea>
+</div>
 <div id="start"><button id="go"></button></div>
 <script>
 const CONFIG = __CONFIG__;
@@ -130,6 +151,8 @@ function render() {
   $('mode').disabled = busy();
   $('done').textContent = T.done;
   $('done').disabled = busy();
+  $('edit').hidden = busy();
+  $('edit').disabled = !lines.length;
   $('pause').textContent = paused ? T.resume : T.pause;
   $('rec').classList.toggle('on', recording());
   $('rec').disabled = !stream || !lines.length || saving;
@@ -323,6 +346,54 @@ function scroll(time) {
   requestAnimationFrame(scroll);
 }
 
+// ---- editing the script ------------------------------------------------------------------------
+
+function problem(text) {
+  $('problem').textContent = text;
+  $('problem').hidden = !text;
+}
+
+async function loadLines() {
+  const response = await fetch(linesUrl);
+  const body = await response.text();
+  if (!response.ok) throw new Error(body);
+  lines = JSON.parse(body).lines;
+  index = 0;
+  $('whole').textContent = '';
+  $('dots').textContent = '';
+  lines.forEach((text, i) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    $('whole').appendChild(p);
+    const dot = document.createElement('button');
+    dot.onclick = () => goTo(i);
+    $('dots').appendChild(dot);
+  });
+  $('dots').scrollLeft = 0;
+  render();
+  rewind();
+}
+
+async function saveScript() {
+  // a take still on the phone is filed under its line number, so it has to arrive before the lines move
+  const waiting = queue.filter(r => !r.refused).length;
+  if (waiting) { problem(T.waiting + ' ' + waiting); pump(); return; }
+  const before = lines;
+  $('save').disabled = true;
+  problem('');
+  try {
+    const response = await fetch(endpoint('script'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                                       body: JSON.stringify({ lines: $('text').value.split('\n') }) });
+    if (!response.ok) throw new Error(await response.text());
+    await loadLines();
+    before.forEach((text, i) => { if (lines[i] !== text) delete counts[i + 1]; });  // that tick was for other words
+    try { localStorage.setItem('takes|' + SID, JSON.stringify(counts)); } catch (e) {}
+    $('editor').hidden = true;
+    render();
+  } catch (e) { problem(T.notSaved + '\n' + e.message); }
+  $('save').disabled = false;
+}
+
 // ---- controls ----------------------------------------------------------------------------------
 
 document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T[el.dataset.t]; });
@@ -337,6 +408,9 @@ $('again').onclick = start;
 $('nextLine').onclick = () => goTo(index + 1);
 $('mode').onclick = () => { if (busy()) return; mode = mode === 'line' ? 'whole' : 'line'; paused = false; render(); rewind(); };
 $('pause').onclick = () => { paused = !paused; render(); };
+$('edit').onclick = () => { if (busy()) return; $('text').value = lines.join('\n\n'); problem(''); $('editor').hidden = false; };
+$('cancel').onclick = () => { $('editor').hidden = true; };
+$('save').onclick = saveScript;
 $('whole').onclick = () => $('pause').onclick();
 $('size').oninput = e => {
   const before = pace();
@@ -358,21 +432,7 @@ document.addEventListener('visibilitychange', async () => {
   }
 });
 
-fetch(linesUrl).then(async response => {
-  const body = await response.text();
-  if (!response.ok) throw new Error(body);
-  lines = JSON.parse(body).lines;
-  lines.forEach((text, i) => {
-    const p = document.createElement('p');
-    p.textContent = text;
-    $('whole').appendChild(p);
-    const dot = document.createElement('button');
-    dot.onclick = () => goTo(i);
-    $('dots').appendChild(dot);
-  });
-  render();
-  rewind();
-}).catch(error => toast(error.message, true));
+loadLines().catch(error => toast(error.message, true));
 render();
 resume();
 </script>
