@@ -366,6 +366,7 @@ def _prompter_args(parser):
     parser.add_argument("--lan", action="store_true", help="also open it to phones on the same Wi-Fi")
     parser.add_argument("--record", action="store_true", help="a page that records you with the camera while you read")
     parser.add_argument("--work", help="with --record: the work folder the takes are saved in")
+    parser.add_argument("--ui", default="en", help="with --record: the language of the buttons, en (default) or ms")
 
 
 def _prompter_run(args):
@@ -377,7 +378,7 @@ def _prompter_run(args):
     if args.record and not args.work:
         raise ValueError("--record needs --work WORK, the folder the takes are saved in.")
     work = Path(args.work).expanduser() if args.record else None
-    server = prompter.make_server(path, lan=args.lan, port=args.port, record=args.record, work=work)
+    server = prompter.make_server(path, lan=args.lan, port=args.port, record=args.record, work=work, ui=args.ui)
     port = server.server_address[1]
     print(f"Teleprompter: http://127.0.0.1:{port}")
     if args.lan:

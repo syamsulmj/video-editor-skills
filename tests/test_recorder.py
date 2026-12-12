@@ -39,7 +39,7 @@ class RecorderCase(unittest.TestCase):
 
 
 class PageTests(RecorderCase):
-    def test_malay_labels_for_a_malay_script(self):
+    def test_malay_labels(self):
         page = recorder_page.page_html("ms")
         for label in ("Rakam", "Lagi", "Seterusnya", "Siap", "Jeda", "Sambung", "Laju", "Saiz"):
             self.assertIn(f'"{label}"', page)
@@ -56,12 +56,19 @@ class PageTests(RecorderCase):
             self.assertNotIn("—", page)
             self.assertNotRegex(page, re.compile(r"(https?:)?//[A-Za-z0-9-]+\.[A-Za-z]"))
 
-    def test_record_flag_serves_the_recorder_in_the_script_language(self):
+    def test_buttons_are_english_for_a_malay_script(self):
         self.write({**SCRIPT, "language": "ms"})
         base = self.serve(record=True)
         page = self.get(base + "/")
-        self.assertIn('"Rakam"', page)
+        for label in ("Record", "Done"):
+            self.assertIn(f'"{label}"', page)
+        self.assertNotIn('"Rakam"', page)
         self.assertEqual(self.get(base + "/?lines=lines&upload=x"), page)
+
+    def test_ui_option_gives_malay_buttons(self):
+        page = self.get(self.serve(record=True, ui="ms") + "/")
+        for label in ("Rakam", "Siap"):
+            self.assertIn(f'"{label}"', page)
 
     def test_recorder_only_with_the_flag(self):
         page = self.get(self.serve() + "/")
@@ -186,3 +193,9 @@ class CommandTests(RecorderCase):
         self.assertEqual(code, 0)
         self.assertIn("HTTPS", out)
         self.assertIn(str(self.root / "w" / "takes"), out)
+
+    def test_ui_option_reaches_the_server(self):
+        for args, ui in (((), "en"), (("--ui", "ms"), "ms")):
+            with mock.patch.object(prompter, "make_server", wraps=prompter.make_server) as make:
+                self.run_cli("--record", "--work", str(self.root / "w"), *args)
+            self.assertEqual(make.call_args.kwargs["ui"], ui)

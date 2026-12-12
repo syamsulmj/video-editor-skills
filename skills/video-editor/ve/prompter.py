@@ -90,13 +90,9 @@ def lan_address() -> str | None:
         return None
 
 
-def _recorder_html(script_path: Path) -> str:
-    try:
-        language = script.load_script(script_path).get("language", "en")
-    except ValueError:  # the page itself shows the problem, from /lines
-        language = "en"
+def _recorder_html(script_path: Path, ui: str) -> str:
     script_id = hashlib.sha256(str(script_path.resolve()).encode("utf-8")).hexdigest()[:16]
-    return recorder_page.page_html(language, script_id)
+    return recorder_page.page_html(ui, script_id)
 
 
 def is_local(address: str) -> bool:
@@ -125,7 +121,7 @@ def _keep(part: Path, work: Path, line: int, take: int, extension: str) -> tuple
         take += 1
 
 
-def _handler(script_path: Path, record: bool = False, work: Path | None = None):
+def _handler(script_path: Path, record: bool = False, work: Path | None = None, ui: str = "en"):
     naming = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -142,7 +138,7 @@ def _handler(script_path: Path, record: bool = False, work: Path | None = None):
 
         def do_GET(self):
             if record and self.path.partition("?")[0] == "/":
-                return self._send(HTTPStatus.OK, "text/html", _recorder_html(script_path))
+                return self._send(HTTPStatus.OK, "text/html", _recorder_html(script_path, ui))
             if self.path == "/":
                 return self._send(HTTPStatus.OK, "text/html", page_html())
             if self.path == "/lines":
@@ -244,6 +240,6 @@ def host_for(lan: bool) -> str:
 
 
 def make_server(script_path: Path, lan: bool = False, port: int = 8765, record: bool = False,
-                work: Path | None = None) -> ThreadingHTTPServer:
-    server = _Server((host_for(lan), port), _handler(Path(script_path), record, Path(work) if record and work else None))
+                work: Path | None = None, ui: str = "en") -> ThreadingHTTPServer:
+    server = _Server((host_for(lan), port), _handler(Path(script_path), record, Path(work) if record and work else None, ui))
     return server

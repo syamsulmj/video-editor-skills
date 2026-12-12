@@ -1,6 +1,6 @@
 # Hosting the recorder
 
-`ve prompter script.json --record --work WORK` serves the page and saves the takes itself. To host the same page on another HTTPS server, save it (`curl http://127.0.0.1:8765/ > recorder.html` while the command runs) and publish that file. Its labels keep the script's language.
+`ve prompter script.json --record --work WORK` serves the page and saves the takes itself. To host the same page on another HTTPS server, save it (`curl http://127.0.0.1:8765/ > recorder.html` while the command runs) and publish that file. Its buttons are English; add `--ui ms` to the command for Malay ones. The script's own language does not change them.
 
 By default the page uses addresses next to itself: `lines`, `take` and `done`. Two query parameters change them:
 

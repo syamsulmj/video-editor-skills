@@ -362,9 +362,9 @@ resume();
 """
 
 
-def page_html(language: str = "en", script_id: str = "") -> str:
-    """The recorder with its labels in the script's language. `script_id` keeps unsent takes with their script."""
-    code = str(language).split("-")[0].lower()
+def page_html(ui: str = "en", script_id: str = "") -> str:
+    """The recorder with its buttons in `ui`, whatever the script's language. `script_id` keeps unsent takes with their script."""
+    code = str(ui).split("-")[0].lower()
     code = code if code in LABELS else "en"
     config = json.dumps({"id": script_id, "labels": LABELS[code]}, ensure_ascii=False).replace("<", "\\u003c")
     return PAGE.replace("__LANG__", code).replace("__CONFIG__", config)
