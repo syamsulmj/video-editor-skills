@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a recording teleprompter, `ve prompter script.json --record --work WORK`: the front camera full screen with the script near the lens, line-by-line or whole-script takes, each take kept on the device until the computer confirms it, labels in English or Malay. Phones need HTTPS for the camera, and only the computer running it (or a tunnel on it) can save takes.
+- Added `ve takes join`: joins every take, in line then take order, into one upright 1080x1920, 30 fps recording at about -14 LUFS, ready for `ve transcribe` and `ve script match`.
 - Added the script-first explainer flow for talking to camera: the script playbook, `script.json` with alternative hooks and an explain cue per line, `ve script check` (validates, refuses a cue that repeats the spoken words, estimates the length at the language's reading pace) and `ve script match` (keeps the cleanest take of each line and writes the edit plan, naming any line it could not find).
 - Added `ve prompter`: a local, read-only teleprompter page that shows the script one line at a time, with text size and mirror controls. Local only unless `--lan` is given.
 - Added the `explainer` format and `explain` cues in edit plans (keyword, counter, list, compare, flow, stat, icons, image), animated in the browser renderer on a transparent layer under the subtitles, in three layouts: `overlay` (placed off the face), `split` (the speaker eases into the top half while the animation fills the bottom) and `cutaway` (full frame, voice and subtitles carry on). Subtitles hide under `keyword`, `stat` and `counter`, and `ve build` refuses any other cue that repeats the words said with it. Without the renderer, cues render as the nearest card.

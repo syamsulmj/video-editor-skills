@@ -66,3 +66,7 @@ Put a cue on the lines that need something shown. Its `at` quotes words in that 
 ```
 
 Show the person the hooks and lines before they record. After they approve, offer the teleprompter.
+
+## Recording it
+
+`ve prompter script.json --record --work WORK` turns the teleprompter into a camera page: they read with the script next to the lens and record one line per take, redoing any line as often as they like (or the whole script in one go). A browser opens the camera only on the computer running it or over HTTPS, so on a phone it needs an HTTPS tunnel. Then `ve takes join script.json --work WORK` makes one recording of all the takes, and `ve transcribe` and `ve script match` keep the best take of each line.
