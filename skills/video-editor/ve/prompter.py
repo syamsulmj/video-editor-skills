@@ -2,6 +2,7 @@
 
 Read-only and local by default. The script is re-read on every request, so edits show on reload.
 """
+import hashlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -9,7 +10,7 @@ from pathlib import Path
 import socket
 import socketserver
 
-from . import script
+from . import recorder_page, script
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -78,7 +79,16 @@ def lan_address() -> str | None:
         return None
 
 
-def _handler(script_path: Path):
+def _recorder_html(script_path: Path) -> str:
+    try:
+        language = script.load_script(script_path).get("language", "en")
+    except ValueError:  # the page itself shows the problem, from /lines
+        language = "en"
+    script_id = hashlib.sha256(str(script_path.resolve()).encode("utf-8")).hexdigest()[:16]
+    return recorder_page.page_html(language, script_id)
+
+
+def _handler(script_path: Path, record: bool = False):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status, kind, body: str):
             data = body.encode("utf-8")
@@ -90,6 +100,8 @@ def _handler(script_path: Path):
             self.wfile.write(data)
 
         def do_GET(self):
+            if record and self.path.partition("?")[0] == "/":
+                return self._send(HTTPStatus.OK, "text/html", _recorder_html(script_path))
             if self.path == "/":
                 return self._send(HTTPStatus.OK, "text/html", page_html())
             if self.path == "/lines":
@@ -125,6 +137,6 @@ def host_for(lan: bool) -> str:
     return "0.0.0.0" if lan else "127.0.0.1"
 
 
-def make_server(script_path: Path, lan: bool = False, port: int = 8765) -> ThreadingHTTPServer:
-    server = _Server((host_for(lan), port), _handler(Path(script_path)))
+def make_server(script_path: Path, lan: bool = False, port: int = 8765, record: bool = False) -> ThreadingHTTPServer:
+    server = _Server((host_for(lan), port), _handler(Path(script_path), record))
     return server

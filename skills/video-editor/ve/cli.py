@@ -364,6 +364,7 @@ def _prompter_args(parser):
     parser.add_argument("script", help="a script.json")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--lan", action="store_true", help="also open it to phones on the same Wi-Fi")
+    parser.add_argument("--record", action="store_true", help="a page that records you with the camera while you read")
 
 
 def _prompter_run(args):
@@ -372,7 +373,7 @@ def _prompter_run(args):
 
     path = Path(args.script).expanduser()
     script.load_script(path)  # refuse a broken script before opening anything
-    server = prompter.make_server(path, lan=args.lan, port=args.port)
+    server = prompter.make_server(path, lan=args.lan, port=args.port, record=args.record)
     port = server.server_address[1]
     print(f"Teleprompter: http://127.0.0.1:{port}")
     if args.lan:
